@@ -47,6 +47,7 @@ type IndexOutlookContent = {
   matching_count: number
   method: string
   history_start: string
+  history_source?: string
   historical_up_share: number
   historical_down_share: number
   ma20: number
@@ -127,7 +128,7 @@ function IndexOutlookReport({ content, outlook }: { content: ReportContent; outl
     <section className="report-content-section">
       <h3>判断依据</h3>
       <p>20 日均线 {points(outlook.ma20)} · 60 日均线 {points(outlook.ma60)} · 近 5 日涨跌 {outlook.move5_pct}% · ATR(14) 占收盘价 {outlook.atr_pct}%</p>
-      <p>{outlook.method} · 使用 {outlook.sample_count} 个历史窗口，匹配 {outlook.matching_count} 个，历史数据始于 {outlook.history_start}。</p>
+      <p>{outlook.method} · 使用 {outlook.sample_count} 个历史窗口，匹配 {outlook.matching_count} 个，历史数据始于 {outlook.history_start}。{outlook.history_source && '行情来源为 ' + outlook.history_source + '。'}</p>
       <p>这批历史窗口第 5 日收盘上涨占 {outlook.historical_up_share}%，下跌占 {outlook.historical_down_share}%。参考收盘取中位数，盘中高点取第 80 百分位，低点取第 20 百分位。点位是历史情景估计。</p>
       {content.explanation && <p style={{ whiteSpace: 'pre-wrap' }}>{content.explanation}</p>}
       {content.ai_note && <p>{content.ai_note}</p>}

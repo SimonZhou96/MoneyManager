@@ -133,20 +133,20 @@ def run_job(job_id):
         as_of, sessions, calendar_name = session_dates(zone, now.date(), now.hour >= cutoff)
 
         def completed_history():
-            rows = [bar for bar in load_bars(symbol, period="10y") if bar["date"] <= as_of]
-            if not rows or rows[-1]["date"] != as_of:
-                raise ValueError("最近已收盘交易日的行情尚未更新，请稍后重试")
-            return rows
+            rows, source = load_bars(symbol, period="10y", through=as_of)
+            return {"rows": rows, "source": source}
 
         try:
-            bars = history_cache.get((symbol, as_of), completed_history)
+            history = history_cache.get((symbol, as_of), completed_history)
+            bars = history["rows"]
             data = estimate(bars)
         except ValueError as exc:
             message = str(exc)
-            _fail(db, job_id, message if message.startswith(("最近已收盘", "可用日线")) else "指数历史行情暂不可用，请重试")
+            _fail(db, job_id, message if message.startswith(("所有可用行情源", "可用日线")) else "指数历史行情暂不可用，请重试")
             return
         data.update(base_date=as_of, sessions=sessions, calendar=calendar_name,
-                    method_version=MODEL_VERSION, history_start=bars[0]["date"])
+                    method_version=MODEL_VERSION, history_start=bars[0]["date"],
+                    history_source=history["source"])
         if symbol in {"^STOXX", "^STOXX50E"}:
             data["calendar_note"] = "欧洲跨市场指数的预测日期以德国 Xetra 交易日历为参考。"
         feed = market_news(market)
@@ -161,7 +161,7 @@ def run_job(job_id):
             logger.exception("Index outlook report style skill unavailable")
             system_prompt = ""
         fingerprint = sha256(json.dumps(
-            [MODEL_VERSION, bars, sessions, feed, values, system_prompt], ensure_ascii=False, sort_keys=True,
+            [MODEL_VERSION, history, sessions, feed, values, system_prompt], ensure_ascii=False, sort_keys=True,
         ).encode()).hexdigest()
 
         with db.conn.cursor() as cursor:
