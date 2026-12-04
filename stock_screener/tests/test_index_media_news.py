@@ -112,17 +112,21 @@ class IndexMediaNewsTest(unittest.TestCase):
             patch.object(outlook, "MySqlReportRepository") as repository,
         ):
             repository.return_value.recent_for_instrument.return_value = [{
-                "report_id": "previous", "task_date": "2026-12-02", "summary": "前次观察",
+                "report_id": "previous", "task_date": "2026-12-03", "summary": "前次观察",
                 "content": {"explanation": "前次结论", "index_outlook": {"direction": "偏弱"}},
             }]
             outlook.run_job("test-media")
         media_news.assert_called_once_with("US")
+        repository.return_value.recent_for_instrument.assert_called_once_with(
+            "index_outlook", 1, "US", "^NDX", None, limit=5,
+        )
         provider.complete_json.assert_called_once()
         prompt = json.loads(provider.complete_json.call_args.kwargs["user_prompt"])
         self.assertEqual(prompt["recent_daily_ohlc"], bars[-30:])
         self.assertEqual(prompt["official_news"], official)
         self.assertEqual(prompt["media_news"], reports)
         self.assertEqual(prompt["previous_reports"][0]["report_id"], "previous")
+        self.assertEqual(prompt["previous_reports"][0]["task_date"], prompt["estimate"]["base_date"])
         self.assertEqual(prompt["previous_reports"][0]["forecast"]["direction"], "偏弱")
         report = repository.return_value.save.call_args.args[0]
         self.assertEqual(report["content"]["news"], official["items"])

@@ -66,17 +66,24 @@ class SimilarReportTests(TestCase):
         self.assertEqual([item["report_id"] for item in references], ["shanghai"])
         self.assertEqual(repository.recent_for_instrument.call_args.args[2:4], ("CN", "000001.SS"))
 
-    def test_same_index_uses_price_features_to_find_similar_period(self):
+    def test_index_keeps_latest_five_including_same_baseline_date(self):
         repository = Mock()
         older = _report("matches-kline", "2026-11-22", "常规行情", task_type="index_outlook")
-        newer = _report("latest", "2026-12-03", "常规行情", task_type="index_outlook")
+        same_day = [_report(
+            f"latest-{i}", "2026-12-04", "常规行情", task_type="index_outlook",
+        ) for i in range(4)]
         older["content"]["index_outlook"].update(move5_pct=0, atr_pct=2)
-        newer["content"]["index_outlook"].update(move5_pct=-8, atr_pct=7)
-        repository.recent_for_instrument.return_value = [newer, older]
+        for report in same_day:
+            report["content"]["index_outlook"].update(move5_pct=-8, atr_pct=7)
+        repository.recent_for_instrument.return_value = [*same_day, older]
         references = recent_report_context(
             repository, "index_outlook", "owner", "US", "^NDX", "2026-12-04",
             bars=[{"close": 100, "high": 101, "low": 99}] * 30,
         )
-        self.assertEqual(references[0]["report_id"], "matches-kline")
-        self.assertIn("近期涨跌和波动接近", references[0]["match_reasons"])
-        repository.recent_for_instrument.assert_called_once()
+        self.assertEqual([r["report_id"] for r in references], [
+            "latest-0", "latest-1", "latest-2", "latest-3", "matches-kline",
+        ])
+        self.assertIn("近期涨跌和波动接近", references[-1]["match_reasons"])
+        repository.recent_for_instrument.assert_called_once_with(
+            "index_outlook", "owner", "US", "^NDX", None, limit=5,
+        )

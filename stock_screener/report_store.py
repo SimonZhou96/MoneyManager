@@ -113,7 +113,7 @@ class MySqlReportRepository:
     def recent_for_instrument(self, task_type, user_id, market, code, before, *, timeframe=None,
                               keywords="", additional_indexes=(), limit=3, generated_before=None,
                               since=None, include_reference_date=False):
-        """Find earlier owned reports in a bounded set of exact instrument codes."""
+        """Find owned reports for exact instrument codes. Without a baseline date, return newest first."""
         if not user_id:
             return []
         codes = [code]
@@ -131,22 +131,25 @@ class MySqlReportRepository:
         owner_params = [user_id] if task_type == "index_outlook" else [user_id, market, code]
         period_clause = " AND r.timeframe=%s" if timeframe else ""
         date_operator = "<=" if include_reference_date else "<"
+        date_clause = f" AND r.task_date {date_operator} %s" if before is not None else ""
         generated_clause = " AND r.generated_at < %s" if generated_before else ""
         since_clause = " AND r.task_date >= %s" if since else ""
         columns = ", ".join("r." + column for column in _REPORT_COLUMNS)
-        tokens = " ".join(dict.fromkeys(self.analyzer.tokenize(keywords)))
+        tokens = " ".join(dict.fromkeys(self.analyzer.tokenize(keywords))) if before is not None else ""
         select_score = ", MATCH(r.search_tokens) AGAINST (%s IN NATURAL LANGUAGE MODE)" if tokens else ""
         order_score = f"{len(_REPORT_COLUMNS) + 1} DESC, " if tokens else ""
+        order_date = "r.task_date DESC, " if before is not None else ""
         limit = min(50, max(1, int(limit)))
         with self.database.conn.cursor() as cursor:
             cursor.execute(
                 f"""SELECT {columns}{select_score} FROM screening_reports r
-                    WHERE r.task_type=%s AND r.task_date {date_operator} %s
+                    WHERE r.task_type=%s{date_clause}
                       AND JSON_CONTAINS(r.markets_json, CAST(%s AS JSON))
                       AND JSON_OVERLAPS(r.codes_json, CAST(%s AS JSON))
                       {period_clause}{generated_clause}{since_clause} AND EXISTS ({owner})
-                    ORDER BY {order_score}r.task_date DESC, r.generated_at DESC, r.report_id DESC LIMIT {limit}""",
-                (*([tokens] if tokens else []), task_type, before, _json(market), _json(codes),
+                    ORDER BY {order_score}{order_date}r.generated_at DESC, r.report_id DESC LIMIT {limit}""",
+                (*([tokens] if tokens else []), task_type, *([before] if before is not None else []),
+                 _json(market), _json(codes),
                  *([timeframe] if timeframe else []),
                  *([_mysql_datetime(generated_before)] if generated_before else []),
                  *([since] if since else []), *owner_params),

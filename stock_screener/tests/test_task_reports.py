@@ -108,6 +108,20 @@ class TaskReportTests(unittest.TestCase):
         self.assertEqual(json.loads(params[3]), ["US.AAPL", "AAPL"])
         self.assertEqual(params[4:], ("1d", "owner", "US", "US.AAPL"))
 
+    def test_latest_index_reports_use_generation_order_without_a_baseline_date(self):
+        from contextlib import nullcontext
+        from unittest.mock import Mock
+        from report_store import MySqlReportRepository
+        cursor = Mock()
+        cursor.fetchall.return_value = []
+        repo = MySqlReportRepository(SimpleNamespace(conn=SimpleNamespace(cursor=lambda: nullcontext(cursor))))
+        self.assertEqual(repo.recent_for_instrument("index_outlook", "owner", "US", "^NDX", None, limit=5), [])
+        sql, params = cursor.execute.call_args.args
+        self.assertIn("user_id=%s AND status='succeeded'", sql)
+        self.assertNotIn("r.task_date <", sql)
+        self.assertIn("ORDER BY r.generated_at DESC, r.report_id DESC LIMIT 5", sql)
+        self.assertEqual(params, ("index_outlook", '"US"', '["^NDX"]', "owner"))
+
     def test_multiple_markets_publish_one_structured_task_document(self):
         with patch('task_reports.run_signal_analysis_for_market', side_effect=self.analyze):
             result = self.run_report()

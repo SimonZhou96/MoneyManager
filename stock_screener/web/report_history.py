@@ -25,6 +25,7 @@ TOPICS = {
 BENCHMARKS = {"US": ("US", ("^GSPC", "^NDX")), "HK": ("HK", ("^HSI",))}
 A_BENCHMARKS = {"SH": ("000001.SS",), "SZ": ("399001.SZ",)}
 CANDIDATES_PER_GROUP = 24
+INDEX_REPORT_HISTORY_LIMIT = 5
 BENCHMARK_LOOKBACK_DAYS = 30
 
 
@@ -73,7 +74,7 @@ def _similarity(left, right):
     return 1 / (1 + abs(left[0] - right[0]) / 3 + abs(left[1] - right[1]) / 1.5)
 
 
-def _rank_reports(reports, current_topics, features, reference_date, *, related=False):
+def _rank_reports(reports, current_topics, features, reference_date, *, related=False, keep_order=False):
     ranked = []
     max_keyword = max((report.get("keyword_relevance") or 0 for report in reports), default=0)
     for report in reports:
@@ -115,7 +116,8 @@ def _rank_reports(reports, current_topics, features, reference_date, *, related=
                 "direction", "base_close", "reference_close", "upper_level", "lower_level", "sessions",
             )}
         ranked.append((score, report_day, item))
-    ranked.sort(key=lambda row: (row[0], row[1]), reverse=True)
+    if not keep_order:
+        ranked.sort(key=lambda row: (row[0], row[1]), reverse=True)
     return [item for _, _, item in ranked]
 
 
@@ -124,9 +126,20 @@ def recent_report_context(repository, task_type, user_id, market, code, before, 
     if not user_id:
         return []
     current_topics = _topics(_headlines(official_news, media_news))
-    keywords = " ".join(term for topic in sorted(current_topics) for term in (topic, *TOPICS[topic]))
     reference_date = date.fromisoformat(str(before)[:10])
     features = _market_features(bars)
+
+    if task_type == "index_outlook":
+        try:
+            candidates = list(repository.recent_for_instrument(
+                task_type, user_id, market, code, None, limit=INDEX_REPORT_HISTORY_LIMIT,
+            ))
+            return _rank_reports(candidates, current_topics, features, reference_date, keep_order=True)
+        except Exception:
+            logger.warning("Prior instrument reports unavailable for %s %s", market, code, exc_info=True)
+            return []
+
+    keywords = " ".join(term for topic in sorted(current_topics) for term in (topic, *TOPICS[topic]))
     generated_before = datetime.now(timezone.utc)
 
     def find_and_rank(kind, report_market, symbol, *, related=False, **options):
