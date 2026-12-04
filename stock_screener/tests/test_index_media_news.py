@@ -108,7 +108,7 @@ class IndexMediaNewsTest(unittest.TestCase):
         provider.complete_json.return_value = {
             "conclusion": "偏涨，依据有限。", "drivers": "近几日日线走高。",
             "watch": "留意收盘能否守住支撑。", "review": "",
-            "news_direction": {"direction": "跌", "reason": "两条消息显示压力。", "news_ids": ["official-1", "media-1"]},
+            "news_direction": "跌", "news_reason": "两条消息显示压力。", "news_ids": ["official-1", "media-1"],
         }
         sessions = ["2026-12-04", "2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10"]
         daily = [{"date": session, "open": 39, "close": 40, "direction": "涨"} for session in sessions]
@@ -143,7 +143,7 @@ class IndexMediaNewsTest(unittest.TestCase):
         self.assertIn("<shuorenhua_skill>", provider.complete_json.call_args.kwargs["system_prompt"])
         self.assertIn("<index_forecast_backtest_skill>", provider.complete_json.call_args.kwargs["system_prompt"])
         self.assertEqual(provider.complete_json.call_args.kwargs["json_schema"]["required"],
-                         ["conclusion", "drivers", "watch", "review", "news_direction"])
+                         ["conclusion", "drivers", "watch", "review", "news_direction", "news_reason", "news_ids"])
         prompt = json.loads(provider.complete_json.call_args.kwargs["user_prompt"])
         self.assertEqual(prompt["recent_daily_ohlc"], bars[-30:])
         self.assertEqual(prompt["official_news"], official)

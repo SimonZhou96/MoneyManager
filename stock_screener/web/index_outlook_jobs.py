@@ -99,7 +99,7 @@ def _explanation_prompt():
         raise ValueError("index report skill is empty")
     return (
         "用简体中文写指数周报。正文目标 200 到 350 字，使用短句和纯文本。"
-        "固定使用以下四个 JSON 字段。页面会加标题，每个字段只写正文。\n"
+        "以下是周报正文的 JSON 字段。页面会加标题，每个字段只写正文。\n"
         "conclusion（一句话结论）：先说未来五天的整体方向和把握。方向沿用 estimate.direction，"
         "方向不明就直说。样本中上涨所占比例只描述历史。正文合计约 200–350 字。\n"
         "drivers（为什么）：有 calibration 就先说明本次用了哪种预测方法及回测依据，再补一条相关行情或消息。"
@@ -119,8 +119,6 @@ def _explanation_prompt():
         "最终只返回符合 JSON schema 的成稿，无需说明审稿过程。"
         f"\n\n<index_forecast_backtest_skill>\n{backtest_skill}\n</index_forecast_backtest_skill>"
         f"\n\n<shuorenhua_skill>\n{skill}\n</shuorenhua_skill>"
-        '\n\n输出约定：返回一个 JSON 对象，必须直接包含英文键 conclusion、drivers、watch、review。'
-        '四个值都必须是字符串。没有历史回测时 review 为 ""。不需要 analysis 或其他外层键。'
     )
 
 
@@ -137,24 +135,30 @@ def _explain(user_id, values, data, bars, official_feed, media_feed, system_prom
                 return "", "未配置可用的 AI 模型", ""
             fields = {key: {"type": "string"} for key, _ in EXPLANATION_SECTIONS}
             experiment = {}
+            output_format = {
+                "conclusion": "一句话结论的正文", "drivers": "为什么的正文",
+                "watch": "接下来观察什么的正文", "review": "",
+            }
             if trial and trial["news"]:
                 experiment["next_session_news_trial"] = trial
-                fields["news_direction"] = {
-                    "type": "object",
-                    "properties": {"direction": {"type": "string", "enum": list(index_news_trial.SIGNS)},
-                                   "reason": {"type": "string"},
-                                   "news_ids": {"type": "array", "items": {"type": "string"}}},
-                    "required": ["direction", "reason", "news_ids"], "additionalProperties": False,
-                }
+                fields.update(news_direction={"type": "string", "enum": list(index_news_trial.SIGNS)},
+                              news_reason={"type": "string"}, news_ids={"type": "array", "items": {"type": "string"}})
+                output_format.update(news_direction=trial["baseline_direction"], news_reason="消息对日内方向的影响",
+                                     news_ids=[])
                 system_prompt += (
-                    "\n另输出英文键 news_direction。只判断 next_session_news_trial.session 的日内方向，"
+                    "\n试验字段只判断 next_session_news_trial.session 的日内方向，"
                     "比较该交易日预计收盘相对开盘；前收至开盘的跳空不算日内涨跌。"
                     "从 baseline_direction 出发，允许参考近期日线，但新增新闻证据仅限该试验 news 数组。"
                     "禁止用周报的其他新闻、旧报告或标题以外的推测作为证据。"
-                    "返回 direction（涨、跌或持平）、reason（简短依据）和 news_ids（实际引用的消息 ID）。"
+                    "news_direction 填涨、跌或持平，news_reason 写简短依据，news_ids 列实际引用的消息 ID。"
                     "消息不足或只影响跳空时沿用基线，可返回空 ID 列表。有改判就必须引用有效 ID。"
                     "原结论、五日预测和点位保持既有口径。"
                 )
+            system_prompt += (
+                "\n最终只返回一个扁平 JSON 对象，直接包含以下英文键：" + "、".join(fields)
+                + "。不要套外层结构。除 news_ids 为字符串数组外，所有字段均为字符串。"
+                + "没有历史回测时 review 填空字符串。用户输入的 output_format 指明返回结构。"
+            )
             response = provider.complete_json(
                 system_prompt=system_prompt,
                 user_prompt=json.dumps({
@@ -164,14 +168,7 @@ def _explain(user_id, values, data, bars, official_feed, media_feed, system_prom
                     "media_news": media_feed,
                     "previous_reports": previous_reports,
                     **experiment,
-                    "output_format": {
-                        "conclusion": "一句话结论的正文",
-                        "drivers": "为什么的正文",
-                        "watch": "接下来观察什么的正文",
-                        "review": "历史回测的正文，没有可对照的日线时留空",
-                        **({"news_direction": {"direction": "涨", "reason": "简述是否改判的依据",
-                                               "news_ids": []}} if experiment else {}),
-                    },
+                    "output_format": output_format,
                 }, ensure_ascii=False),
                 json_schema={
                     "type": "object",
@@ -182,7 +179,9 @@ def _explain(user_id, values, data, bars, official_feed, media_feed, system_prom
             )
         if experiment:
             # Bind the result to the exact news snapshot passed to the model.
-            adjusted = index_news_trial.forecast(trial, response.get("news_direction"), datetime.now(timezone.utc))
+            answer = {"direction": response.get("news_direction"), "reason": response.get("news_reason"),
+                      "news_ids": response.get("news_ids")}
+            adjusted = index_news_trial.forecast(trial, answer, datetime.now(timezone.utc))
             if adjusted:
                 trial["adjusted"] = adjusted
                 trial["model"] = provider.model_name
@@ -194,7 +193,8 @@ def _explain(user_id, values, data, bars, official_feed, media_feed, system_prom
             analysis = "\n\n".join(f"{title}\n{sections[key]}" for key, title in EXPLANATION_SECTIONS if sections[key])
             return analysis[:3000], "", provider.model_name
         missing = [key for key in ("conclusion", "drivers", "watch") if not sections[key]]
-        logger.warning("Index outlook model response lacks required sections: %s", ", ".join(missing))
+        logger.warning("Index outlook model response lacks required sections: %s; returned keys: %s",
+                       ", ".join(missing), len(response))
     except Exception as exc:
         warnings = provider.drain_warnings() if provider else []
         failures = sorted({failure for warning in warnings for failure in re.findall(r"失败: (\w+):", warning)})
