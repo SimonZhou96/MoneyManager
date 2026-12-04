@@ -91,6 +91,14 @@ class StockCatalogMySQLTests(unittest.TestCase):
             repo.apply("HK", "hk", [record])
         self.assertEqual(self.db.stock_count("HK"), 0)
 
+    def test_search_across_markets_returns_the_market_for_each_match(self):
+        for market, code in [("HK", "HK.00001"), ("US", "US.AAPL"), ("A", "SH.600519")]:
+            self.db.upsert_stocks(market, [{"code": code, "name": "Searchable"}])
+        results = self.db.search_stocks_by_name(None, "Searchable")
+        self.assertEqual({(row["market"], row["code"]) for row in results},
+                         {("HK", "HK.00001"), ("US", "US.AAPL"), ("A", "SH.600519")})
+        self.assertEqual(len(self.db.search_stocks_by_name(None, "Searchable", limit=2)), 2)
+
     def test_daily_budget_is_durable_and_other_connections_cannot_run(self):
         from worker.repository import Repository
         from worker.transport import BudgetExceeded

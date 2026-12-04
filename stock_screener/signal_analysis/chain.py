@@ -173,6 +173,9 @@ class LoadCachedResultsStep(AnalysisStep):
         provider_candidates = _company_news_provider_candidates(context.search_provider)
         pending_rows: List[ScreeningSignalRow] = []
         for row in context.rows:
+            if row.instrument_report_context:
+                pending_rows.append(row)
+                continue
             cached = getter(
                 context.market,
                 row.code,

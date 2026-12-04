@@ -45,6 +45,11 @@ from .errors import (
 )
 from .market_intel import router as market_intel_router
 from .indices import router as indices_router
+from .indices import market_news_router
+from .index_macro_news import market_news
+from .index_media_news import market_media_news
+from .report_history import recent_report_context
+from report_store import MySqlReportRepository
 from .macro import router as macro_router
 from .jobs import enqueue_web_screening_job, stop_web_screening_job
 from .queue import acquire_screening_locks, release_screening_locks, screening_queue
@@ -106,6 +111,7 @@ app.include_router(quant_router, dependencies=_optional_account_provider_depende
 app.include_router(reports_router, dependencies=_account_provider_dependencies)
 app.include_router(market_intel_router, dependencies=_account_provider_dependencies)
 app.include_router(indices_router)
+app.include_router(market_news_router)
 app.include_router(macro_router, dependencies=_account_provider_dependencies)
 app.include_router(sectors_router, dependencies=_account_provider_dependencies)
 app.include_router(stock_terminal_router, dependencies=_account_provider_dependencies)
@@ -135,6 +141,7 @@ class SingleStockApiRequest(BaseModel):
     timeframe: str = "1d"
     chain_key: Optional[str] = None
     mode: Optional[str] = None  # "web" = run in background thread immediately
+    generate_report: bool = False
 
 
 class CustomListScreeningTaskRequest(BaseModel):
@@ -247,13 +254,13 @@ def _clear_progress(run_id: str) -> None:
         _single_stock_progress.pop(run_id, None)
 
 
-def run_single_stock_web_job(run_id: str) -> None:
+def run_single_stock_web_job(run_id: str, generate_report: bool = False) -> None:
     mysql_config = mysql_config_from_env()
     with persisted_job_provider_context(mysql_config, "single_stock", run_id):
-        _run_single_stock_web_job(run_id)
+        _run_single_stock_web_job(run_id, generate_report)
 
 
-def _run_single_stock_web_job(run_id: str) -> None:
+def _run_single_stock_web_job(run_id: str, generate_report: bool = False) -> None:
     """在 web 后台线程中执行单股筛选，并更新 single_stock_runs 表和进度。"""
     mysql_config = mysql_config_from_env()
     db = MarketDatabase(mysql_config)
@@ -347,6 +354,17 @@ def _run_single_stock_web_job(run_id: str) -> None:
             "pb_ratio": stock_info.get("pb_ratio"),
         }]
 
+        recent_ohlc: list[dict] = []
+
+        def capture_ohlc(frame):
+            fields = ["date", "open", "high", "low", "close"]
+            if frame is not None and set(fields).issubset(frame.columns):
+                recent_ohlc.extend(json.loads(
+                    frame.loc[:, fields].dropna().sort_values("date").tail(30).to_json(
+                        orient="records", date_format="iso",
+                    )
+                ))
+
         try:
             run_screening_task(
                 mysql_config=mysql_config,
@@ -359,6 +377,7 @@ def _run_single_stock_web_job(run_id: str) -> None:
                 progress_log=True,
                 chain_key=chain_key,
                 rule_progress_callback=_report_rule_execution,
+                **({"kline_callback": capture_ohlc} if generate_report else {}),
             )
         finally:
             db.update_task_progress = original_update
@@ -443,8 +462,28 @@ def _run_single_stock_web_job(run_id: str) -> None:
                 "display_order": idx,
             })
         db.complete_single_stock_run_from_agent(run_id, result_data, rule_details)
+        report_options = {}
+        if generate_report:
+            news_market = "CN" if market == "A" else market
+            official_news = market_news(news_market)
+            media_news = market_media_news(news_market)
+            previous_reports = recent_report_context(
+                MySqlReportRepository(db), "single_stock", run.get("user_id"), market, normalized_code,
+                date.today(), timeframe=timeframe, bars=recent_ohlc,
+                official_news=official_news, media_news=media_news,
+            )
+            report_options["instrument_context"] = {
+                "previous_reports": previous_reports,
+                "recent_ohlc": recent_ohlc,
+                "official_news": official_news,
+                "media_news": media_news,
+                "screening_passed": passed,
+            }
+            if not all_records:
+                all_records = [{**watchlist[0], "conditions_met": filter_summary}]
         publish_task_report(mysql_config, db, 'single_stock', run_id, [market], timeframe,
-                            {market: all_records if passed else []}, chain_key or '')
+                            {market: all_records if passed or generate_report else []}, chain_key or '',
+                            **report_options)
         db.finish_single_stock_run(run_id, passed, 'completed', 'web_backend')
 
         _set_progress(run_id, "done", 100, status="completed", detail="筛选完成 ✓")
@@ -942,7 +981,8 @@ def single_stock(payload: SingleStockApiRequest, user: CurrentUser = Depends(req
     })
     if web_mode:
         # Start background thread to run screening immediately
-        threading.Thread(target=run_single_stock_web_job, args=(run_id,), daemon=True).start()
+        args = (run_id, True) if payload.generate_report else (run_id,)
+        threading.Thread(target=run_single_stock_web_job, args=args, daemon=True).start()
     return {
         "run_id": run_id,
         "status": "running" if web_mode else "queued",
@@ -1004,14 +1044,14 @@ async def single_stock_progress(
 @app.get("/api/stocks/search")
 def search_stocks(
     q: str = Query(..., min_length=1, description="搜索关键词，支持股票名称或代码"),
-    market: str = Query("HK", description="市场 HK/US/A"),
+    market: str = Query("HK", description="市场 HK/US/A，ALL 表示跨市场"),
     limit: int = Query(10, ge=1, le=30, description="返回结果数上限"),
     _: CurrentUser = Depends(require_read_user),
     db: MarketDatabase = Depends(get_db),
 ):
     """股票名称/代码模糊搜索，用于自动补全。按匹配精度 + 市值降序排列。"""
-    market = normalize_market(market)
-    results = db.search_stocks_by_name(market, q, limit)
+    market = "ALL" if market.strip().upper() == "ALL" else normalize_market(market)
+    results = db.search_stocks_by_name(None if market == "ALL" else market, q, limit)
     return {"query": q, "market": market, "results": results}
 
 

@@ -4,6 +4,7 @@ import CodeMirror from '@uiw/react-codemirror'
 import { json } from '@codemirror/lang-json'
 import { api } from './api'
 import { IndexAnalysisPage } from './features/marketAnalysis/IndexAnalysisPage'
+import { MarketNews } from './features/marketAnalysis/components/IndexMacroNews'
 import { StockTerminalPanel, type StockTerminalRow } from './features/stockTerminal/StockTerminalPanel'
 import { KlineChart } from './features/marketAnalysis/components/KlineChart'
 import { RuleChainEditor } from './features/ruleEditor/RuleChainEditor'
@@ -194,6 +195,7 @@ type FilterDetailRow = {
   details?: Record<string, unknown>
 }
 type StockSearchResult = {
+  market: string
   code: string
   name: string
   sector: string
@@ -371,11 +373,6 @@ const STATUS_LABELS: Record<string, string> = {
   invalid: '无效输入',
   duplicate: '重复输入',
   true: '通过'
-}
-
-function chainDisplay(chain?: Partial<RuleChain> | null) {
-  if (!chain?.chain_key) return '默认链/历史任务'
-  return chain.chain_name ? `${chain.chain_name} (${chain.chain_key})` : chain.chain_key
 }
 
 function ruleDirection(rule: AtomicRule) {
@@ -560,15 +557,23 @@ function App() {
 
 function linkedPage() {
   const page = new URLSearchParams(window.location.search).get('page')
-  return page === 'reports' || page === 'indices' ? page : 'codeScreening'
+  return page === 'reports' ? 'reports' : 'analysis'
+}
+
+function linkedInstrumentType(): 'index' | 'stock' {
+  const params = new URLSearchParams(window.location.search)
+  return params.get('analysis_type') === 'stock' || params.get('page') === 'codeScreening' ? 'stock' : 'index'
 }
 
 function ScreeningApp({ user, onLogout }: { user: User; onLogout: () => void }) {
   const [logoutError, setLogoutError] = useState('')
   const [loggingOut, setLoggingOut] = useState(false)
   const [page, setPage] = useState<string>(linkedPage)
+  const [instrumentType, setInstrumentType] = useState(linkedInstrumentType)
+  const [indexSelection, setIndexSelection] = useState({ symbol: '^NDX', market: 'US' })
+  const [selectedStock, setSelectedStock] = useState<StockSearchResult | null>(null)
+  const [stockNewsMarket, setStockNewsMarket] = useState<string>()
   const [selectedTaskId, setSelectedTaskId] = useState('')
-  const [selectedJobId, setSelectedJobId] = useState('')
 
   async function logout() {
     setLoggingOut(true)
@@ -585,19 +590,28 @@ function ScreeningApp({ user, onLogout }: { user: User; onLogout: () => void }) 
 
   function changePage(next: string) {
     const url = new URL(window.location.href)
-    if (next === 'reports' || next === 'indices') url.searchParams.set('page', next)
-    else {
+    if (next !== 'reports') {
       for (const key of ['page', 'q', 'report_page', 'report_id', 'report_type', 'report_date']) url.searchParams.delete(key)
     }
+    if (next === 'reports' || next === 'analysis') url.searchParams.set('page', next)
     window.history.replaceState(null, '', url)
     setPage(next)
   }
 
   useEffect(() => {
-    const onBack = () => setPage(linkedPage())
+    const onBack = () => { setPage(linkedPage()); setInstrumentType(linkedInstrumentType()) }
     window.addEventListener('popstate', onBack)
     return () => window.removeEventListener('popstate', onBack)
   }, [])
+
+  function chooseInstrumentType(type: 'index' | 'stock') {
+    setInstrumentType(type)
+    const url = new URL(window.location.href)
+    url.searchParams.set('page', 'analysis')
+    if (type === 'stock') url.searchParams.set('analysis_type', type)
+    else url.searchParams.delete('analysis_type')
+    window.history.replaceState(null, '', url)
+  }
 
   return (
     <div className="app-shell">
@@ -608,13 +622,11 @@ function ScreeningApp({ user, onLogout }: { user: User; onLogout: () => void }) 
         </div>
         <nav>
           <button className={page === 'dashboard' ? 'active' : ''} onClick={() => changePage('dashboard')}>总览</button>
-          <button className={page === 'marketScreening' ? 'active' : ''} onClick={() => changePage('marketScreening')}>全市场筛选</button>
-          <button className={page === 'codeScreening' ? 'active' : ''} onClick={() => changePage('codeScreening')}>个股筛选器</button>
+          <button className={page === 'analysis' ? 'active' : ''} onClick={() => changePage('analysis')}>市场分析</button>
           <button className={page === 'reports' ? 'active' : ''} onClick={() => changePage('reports')}>报告查询</button>
           <button className={page === 'providerSettings' ? 'active' : ''} onClick={() => changePage('providerSettings')}>API 配置</button>
           {/* 暂时隐藏，等个股实验室和规则链完善后再开放 */}
           {/* <button className={page === 'options' ? 'active' : ''} onClick={() => setPage('options')}>期权实验室</button> */}
-          <button className={page === 'indices' ? 'active' : ''} onClick={() => changePage('indices')}>指数分析</button>
           <button className={page === 'rules' ? 'active' : ''} onClick={() => changePage('rules')}>规则链</button>
         </nav>
         <div className="sidebar-footer">
@@ -627,16 +639,26 @@ function ScreeningApp({ user, onLogout }: { user: User; onLogout: () => void }) 
         {page === 'dashboard' && <Dashboard
           openTask={(taskId) => { setSelectedTaskId(taskId); setPage('task') }}
         />}
-        {page === 'codeScreening' && <CodeScreening openTask={(taskId) => { setSelectedTaskId(taskId); setPage('task') }} />}
-        {page === 'marketScreening' && <MarketScreeningCenter openJob={(jobId) => { setSelectedJobId(jobId); setPage('job') }} />}
+        {page === 'analysis' && <>
+          <h1>市场分析</h1>
+          <div className="toolbar segmented" role="group" aria-label="选择标的类型">
+            <button type="button" className={instrumentType === 'index' ? 'selected' : undefined}
+              aria-pressed={instrumentType === 'index'} onClick={() => chooseInstrumentType('index')}>指数</button>
+            <button type="button" className={instrumentType === 'stock' ? 'selected' : undefined}
+              aria-pressed={instrumentType === 'stock'} onClick={() => chooseInstrumentType('stock')}>股票</button>
+          </div>
+          {instrumentType === 'index' ? <IndexAnalysisPage symbol={indexSelection.symbol} onSelect={setIndexSelection} />
+            : <CodeScreening selectedStock={selectedStock}
+              setSelectedStock={stock => { setSelectedStock(stock); if (stock) setStockNewsMarket(stock.market) }}
+              openTask={(taskId) => { setSelectedTaskId(taskId); setPage('task') }} />}
+          <MarketNews market={instrumentType === 'stock' && stockNewsMarket ? stockNewsMarket : indexSelection.market} />
+        </>}
         {page === 'reports' && <ReportsPage />}
         {page === 'providerSettings' && <ProviderSettingsPage />}
         {page === 'options' && <OptionLab />}
-        {/* 暂时隐藏，等大盘分析完善后再开放 */}
-        {page === 'indices' && <IndexAnalysisPage />}
+        {/* 全市场筛选暂不在前端开放。 */}
         {page === 'rules' && <Rules />}
         {page === 'task' && <TaskDetail taskId={selectedTaskId} />}
-        {page === 'job' && <ScreeningJobDetail jobId={selectedJobId} />}
       </main>
     </div>
   )
@@ -1058,19 +1080,19 @@ function webJobProgressText(row: Task) {
 
 const MARKET_LABELS: Record<string, string> = { HK: '港股', US: '美股', A: 'A股' }
 
-function CodeScreening({ openTask }: { openTask: (taskId: string) => void }) {
-  // ---- form state ----
-  const [market, setMarket] = useState('HK')
-  const [timeframe, setTimeframe] = useState('1d')
-  const [rules, setRules] = useState<RulesResponse | null>(null)
-  const [chainKey, setChainKey] = useState('')
+function CodeScreening({ openTask, selectedStock, setSelectedStock }: {
+  openTask: (taskId: string) => void
+  selectedStock: StockSearchResult | null
+  setSelectedStock: (stock: StockSearchResult | null) => void
+}) {
+  const market = selectedStock?.market ?? ''
+  const timeframe = '1d'
 
   // ---- stock search ----
-  const [searchQuery, setSearchQuery] = useState('')
+  const [searchQuery, setSearchQuery] = useState(selectedStock?.name ?? '')
   const [searchResults, setSearchResults] = useState<StockSearchResult[]>([])
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchLoading, setSearchLoading] = useState(false)
-  const [selectedStock, setSelectedStock] = useState<StockSearchResult | null>(null)
 
   // ---- screening ----
   const [runId, setRunId] = useState('')
@@ -1091,6 +1113,11 @@ function CodeScreening({ openTask }: { openTask: (taskId: string) => void }) {
   const klineFetchingRef = useRef(false)
   const oldestBarTimeRef = useRef<string | null>(null)
   const activeRunIdRef = useRef('')
+  const reportSubmission = useRef(0)
+  const chartRequest = useRef<AbortController | null>(null)
+  const stockView = JSON.stringify([market, selectedStock?.code, timeframe])
+  const currentStockView = useRef(stockView)
+  currentStockView.current = stockView
 
   // ---- chart tools ----
   const [showMA, setShowMA] = useState(false)
@@ -1101,22 +1128,6 @@ function CodeScreening({ openTask }: { openTask: (taskId: string) => void }) {
   const [reportTab, setReportTab] = useState<'current' | 'history'>('current')
   const [historyRuns, setHistoryRuns] = useState<SingleStockHistoryItem[]>([])
   const [historyLoading, setHistoryLoading] = useState(false)
-
-  // ---- load rules on market / timeframe change ----
-  useEffect(() => {
-    let cancelled = false
-    api<RulesResponse>(`/api/rules?market=${market}&timeframe=${timeframe}`)
-      .then(data => {
-        if (cancelled) return
-        setRules(data)
-        const activeKey = data.chain?.chain_key
-        if (!chainKey || !(data.chains || []).some(item => item.chain_key === chainKey)) {
-          setChainKey(activeKey || data.chains?.[0]?.chain_key || '')
-        }
-      })
-      .catch(err => setError(err instanceof Error ? err.message : '加载规则链失败'))
-    return () => { cancelled = true }
-  }, [market, timeframe])
 
   // ---- stock name search with debounce ----
   useEffect(() => {
@@ -1131,7 +1142,7 @@ function CodeScreening({ openTask }: { openTask: (taskId: string) => void }) {
       setSearchLoading(true)
       try {
         const data = await api<{ results: StockSearchResult[] }>(
-          `/api/stocks/search?q=${encodeURIComponent(searchQuery.trim())}&market=${market}&limit=10`
+          `/api/stocks/search?q=${encodeURIComponent(searchQuery.trim())}&market=ALL&limit=10`
         )
         if (cancelled) return
         setSearchResults(data.results || [])
@@ -1140,7 +1151,7 @@ function CodeScreening({ openTask }: { openTask: (taskId: string) => void }) {
       finally { if (!cancelled) setSearchLoading(false) }
     }, 300)
     return () => { cancelled = true; clearTimeout(timer) }
-  }, [searchQuery, market, selectedStock])
+  }, [searchQuery, selectedStock])
 
   // ---- select stock from autocomplete ----
   function selectStock(stock: StockSearchResult) {
@@ -1149,29 +1160,32 @@ function CodeScreening({ openTask }: { openTask: (taskId: string) => void }) {
     setSearchOpen(false)
     // reset previous results
     setScreeningResult(null)
+    activeRunIdRef.current = ''
+    setScreening(false)
     setRunId('')
     setKlineAllRows([])
     setKlineError('')
     setError('')
     setHistoryRuns([])
-    // 选中股票后立即加载历史记录
-    loadHistoryForStock(stock.code)
   }
 
   // load history for any stock (no dependency on screening result)
   async function loadHistoryForStock(code: string) {
+    const selectionAtRequest = currentStockView.current
     setHistoryLoading(true)
     try {
       const data = await api<{ history: SingleStockHistoryItem[] }>(
         `/api/screening/single-stock/history/${encodeURIComponent(code)}?market=${market}&limit=20`
       )
-      setHistoryRuns(data.history || [])
+      if (currentStockView.current === selectionAtRequest) {
+        setHistoryRuns(data.history || [])
+      }
     } catch { /* ignore */ }
-    finally { setHistoryLoading(false) }
+    finally { if (currentStockView.current === selectionAtRequest) setHistoryLoading(false) }
   }
 
   // ---- fetch K-line data ----
-  async function fetchKline(code: string) {
+  async function fetchKline(code: string, controller: AbortController) {
     setKlineLoading(true)
     setKlineError('')
     setKlineDiagnostics(null)
@@ -1183,8 +1197,10 @@ function CodeScreening({ openTask }: { openTask: (taskId: string) => void }) {
         source_status?: { kline?: { status: string; source: string; error_message?: string; stale?: boolean } }
         data_gaps?: string[]
       }>(
-        `/api/stock-terminal/${encodeURIComponent(market)}/${encodeURIComponent(code)}/klines?timeframe=${encodeURIComponent(timeframe)}&limit=300`
+        `/api/stock-terminal/${encodeURIComponent(market)}/${encodeURIComponent(code)}/klines?timeframe=${encodeURIComponent(timeframe)}&limit=300`,
+        { signal: controller.signal },
       )
+      if (controller.signal.aborted) return
       const rows = Array.isArray(data.rows) ? data.rows : []
       setKlineAllRows(rows)
 
@@ -1213,16 +1229,28 @@ function CodeScreening({ openTask }: { openTask: (taskId: string) => void }) {
         }
       }
     } catch (err) {
+      if (controller.signal.aborted) return
       setKlineError(err instanceof Error ? err.message : '加载K线失败')
       setKlineAllRows([])
-    } finally { setKlineLoading(false) }
+    } finally { if (!controller.signal.aborted) setKlineLoading(false) }
   }
+
+  useEffect(() => {
+    const controller = new AbortController()
+    chartRequest.current = controller
+    oldestBarTimeRef.current = null
+    setKlineAllRows([])
+    setKlineLoadingMore(false)
+    if (selectedStock) void fetchKline(selectedStock.code, controller)
+    return () => controller.abort()
+  }, [market, selectedStock?.code, timeframe])
 
   /** 加载更早的历史 K 线（向左滚动触发） */
   async function fetchOlderKline() {
     if (!selectedStock || klineFetchingRef.current || !klineHasMore) return
     const oldest = oldestBarTimeRef.current
-    if (!oldest) return
+    const controller = chartRequest.current
+    if (!oldest || !controller) return
 
     klineFetchingRef.current = true
     setKlineLoadingMore(true)
@@ -1233,8 +1261,9 @@ function CodeScreening({ openTask }: { openTask: (taskId: string) => void }) {
       }>(
         `/api/stock-terminal/${encodeURIComponent(market)}/${encodeURIComponent(selectedStock.code)}/klines` +
         `?timeframe=${encodeURIComponent(timeframe)}&limit=300` +
-        `&before=${encodeURIComponent(oldest)}`
+        `&before=${encodeURIComponent(oldest)}`, { signal: controller.signal },
       )
+      if (controller.signal.aborted) return
       const newRows = Array.isArray(data.rows) ? data.rows : []
 
       if (newRows.length === 0) {
@@ -1264,8 +1293,10 @@ function CodeScreening({ openTask }: { openTask: (taskId: string) => void }) {
     } catch (_) {
       // 加载失败静默处理，保留已有数据
     } finally {
-      setKlineLoadingMore(false)
-      klineFetchingRef.current = false
+      if (!controller.signal.aborted) {
+        setKlineLoadingMore(false)
+        klineFetchingRef.current = false
+      }
     }
   }
 
@@ -1345,19 +1376,15 @@ function CodeScreening({ openTask }: { openTask: (taskId: string) => void }) {
   }, [runId, screening])
 
   // ---- submit screening ----
-  async function submit(event: React.FormEvent) {
-    event.preventDefault()
+  async function submit(event?: React.FormEvent) {
+    event?.preventDefault()
+    if (screening) return
     setError('')
     activeRunIdRef.current = ''
     setScreeningResult(null)
     setRunId('')
     setReportTab('current')
     setHistoryRuns([])
-    setKlineAllRows([])
-    setKlineError('')
-    setKlineDiagnostics(null)
-    setKlineHasMore(true)
-    oldestBarTimeRef.current = null
     setProgress({ pct: 0, step: '', detail: '', status: 'running', ruleType: '', strategyCategory: '' })
 
     if (!selectedStock) {
@@ -1365,11 +1392,7 @@ function CodeScreening({ openTask }: { openTask: (taskId: string) => void }) {
       return
     }
     setScreening(true)
-
-    // 1. fetch K-line immediately
-    fetchKline(selectedStock.code)
-
-    // 2. create single-stock screening run (web mode)
+    const submission = ++reportSubmission.current
     try {
       const data = await api<{ run_id: string; status: string }>('/api/screening/single-stock', {
         method: 'POST',
@@ -1377,18 +1400,31 @@ function CodeScreening({ openTask }: { openTask: (taskId: string) => void }) {
           market,
           code: selectedStock.code,
           timeframe,
-          chain_key: chainKey || undefined,
           mode: 'web',  // run immediately in web backend thread
+          generate_report: true,
         })
       })
+      if (reportSubmission.current !== submission) return
       const nextRunId = data.run_id || ''
       activeRunIdRef.current = nextRunId
       setRunId(nextRunId)
     } catch (err) {
+      if (reportSubmission.current !== submission) return
       setError(err instanceof Error ? err.message : '创建筛选任务失败')
       setScreening(false)
     }
   }
+
+  useEffect(() => {
+    activeRunIdRef.current = ''
+    setScreening(false)
+    setRunId('')
+    setScreeningResult(null)
+    setHistoryRuns([])
+    setReportTab('current')
+    if (selectedStock) void loadHistoryForStock(selectedStock.code)
+    return () => { reportSubmission.current += 1 }
+  }, [stockView])
 
   // ---- load history (delegates to shared function) ----
   async function loadHistory() {
@@ -1402,9 +1438,9 @@ function CodeScreening({ openTask }: { openTask: (taskId: string) => void }) {
     }
   }, [reportTab, selectedStock?.code])
 
-  const selectedChain = (rules?.chains || []).find(item => item.chain_key === chainKey) || rules?.chain
   const ruleDetails: FilterDetailRow[] = (screeningResult?.rule_details as FilterDetailRow[]) || []
   const resultJson = (screeningResult?.result_json || screeningResult || {}) as Record<string, unknown>
+  const reportCheckpoint = screeningResult?.report as { status?: string; report_id?: string } | undefined
 
   // ── 报告页衍生数据（useMemo 避免重复计算）──
   const dimensions = useMemo<DimensionBreakdown[]>(() => {
@@ -1472,64 +1508,36 @@ function CodeScreening({ openTask }: { openTask: (taskId: string) => void }) {
 
   return (
     <section className="code-screening-layout">
-      <Header title="个股筛选器" subtitle="输入股票名称，一键筛选并查看K线与分析报告" />
-
-      {/* ---- search form: 两行布局 ---- */}
-      <form className="compact-form-grid" onSubmit={submit}>
-        <Field label="市场">
-          <select value={market} onChange={event => { setMarket(event.target.value); setSelectedStock(null); setSearchQuery('') }}>
-            {Object.entries(MARKET_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </select>
+      <form id="stock-analysis-form" onSubmit={submit}>
+        <Field label="股票名称">
+          <div className="stock-search">
+            <input
+              value={searchQuery}
+              onChange={event => {
+                setSelectedStock(null)
+                setSearchQuery(event.target.value)
+                setSearchResults([])
+                setSearchOpen(false)
+              }}
+              onFocus={() => { if (!selectedStock && searchResults.length > 0) setSearchOpen(true) }}
+              onBlur={() => setTimeout(() => setSearchOpen(false), 200)}
+              placeholder="输入股票名称，如：腾讯 / Apple / 茅台"
+              autoComplete="off"
+            />
+            {searchLoading && <span className="search-spinner" />}
+            {searchOpen && searchResults.length > 0 && (
+              <div className="search-dropdown">
+                {searchResults.map(r => (
+                  <div className="search-item" key={`${r.market}:${r.code}`} onMouseDown={() => selectStock(r)}>
+                    <span className="stock-name">{r.name}</span>
+                    <span className="stock-code">{MARKET_LABELS[r.market] || r.market} · {r.code}</span>
+                    <span className="stock-sector">{r.sector || r.industry || ''}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </Field>
-        <Field label="周期">
-          <select value={timeframe} onChange={event => setTimeframe(event.target.value)}>
-            {TIMEFRAME_OPTIONS.map(item => <option key={item}>{item}</option>)}
-          </select>
-        </Field>
-        <Field label="规则链">
-          <select value={chainKey} onChange={event => setChainKey(event.target.value)}>
-            {(rules?.chains || []).map(item => (
-              <option key={item.chain_key} value={item.chain_key}>
-                {item.chain_name} {item.enabled ? '(默认)' : ''}
-              </option>
-            ))}
-          </select>
-        </Field>
-        {/* 第二行：股票名称 + 按钮 */}
-        <div className="form-row2">
-          <Field label="股票名称">
-            <div className="stock-search">
-              <input
-                value={searchQuery}
-                onChange={event => {
-                  setSelectedStock(null)
-                  setSearchQuery(event.target.value)
-                  setSearchResults([])
-                  setSearchOpen(false)
-                }}
-                onFocus={() => { if (!selectedStock && searchResults.length > 0) setSearchOpen(true) }}
-                onBlur={() => setTimeout(() => setSearchOpen(false), 200)}
-                placeholder="输入股票名称，如：腾讯 / Apple / 茅台"
-                autoComplete="off"
-              />
-              {searchLoading && <span className="search-spinner" />}
-              {searchOpen && searchResults.length > 0 && (
-                <div className="search-dropdown">
-                  {searchResults.map(r => (
-                    <div className="search-item" key={r.code} onMouseDown={() => selectStock(r)}>
-                      <span className="stock-name">{r.name}</span>
-                      <span className="stock-code">{r.code}</span>
-                      <span className="stock-sector">{r.sector || r.industry || ''}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </Field>
-          <button className="primary" type="submit" disabled={screening || !selectedStock || (rules?.chains || []).length === 0}>
-            {screening ? '筛选中...' : '开始筛选'}
-          </button>
-        </div>
       </form>
 
       {/* ---- selected stock info: 精简卡片 ---- */}
@@ -1558,14 +1566,6 @@ function CodeScreening({ openTask }: { openTask: (taskId: string) => void }) {
               {selectedStock.sector || selectedStock.industry || '-'}
             </strong>
           </div>
-          <div className="metric">
-            <span>规则链</span>
-            <strong title={chainDisplay(selectedChain)}>{chainDisplay(selectedChain)}</strong>
-          </div>
-          <div className="metric">
-            <span>周期</span>
-            <strong>{timeframe}</strong>
-          </div>
         </div>
       )}
 
@@ -1574,10 +1574,7 @@ function CodeScreening({ openTask }: { openTask: (taskId: string) => void }) {
           error={error}
           failedStep={progress.step}
           screeningResult={screeningResult}
-          onRetry={() => { submit(new Event('retry') as any) }}
-          onTechOnly={() => { setChainKey(''); submit(new Event('techonly') as any) }}
-          onSwitchTimeframe={(tf) => { setTimeframe(tf); }}
-          currentTimeframe={timeframe}
+          onRetry={() => void submit()}
         />
       )}
 
@@ -1635,6 +1632,17 @@ function CodeScreening({ openTask }: { openTask: (taskId: string) => void }) {
             onNeedOlderData={fetchOlderKline}
           />
         </div>
+      )}
+
+      {selectedStock && (
+        <section className="panel">
+          <h2>个股报告</h2>
+          <button className="primary" type="submit" form="stock-analysis-form" disabled={screening}>
+            {screening ? '生成中…' : '生成报告'}
+          </button>
+          {reportCheckpoint?.status === 'stored' && reportCheckpoint.report_id &&
+            <p><a href={'?page=reports&report_id=' + encodeURIComponent(reportCheckpoint.report_id)}>查看报告</a></p>}
+        </section>
       )}
 
       {/* ---- progress bar ---- */}
@@ -1704,7 +1712,6 @@ function CodeScreening({ openTask }: { openTask: (taskId: string) => void }) {
               <div className="report-meta" style={{ marginTop: 12 }}>
                 <span><span className="meta-label">数据来源:</span> {dataSourceLabel(screeningResult.data_source)}</span>
                 <span><span className="meta-label">完成时间:</span> {displayMissing(screeningResult.finished_at)}</span>
-                <span><span className="meta-label">规则链:</span> {chainDisplay(selectedChain)}</span>
               </div>
 
               {/* 第三级：数据诊断 */}
@@ -2824,86 +2831,18 @@ function StatusBadge({ value }: { value: string | boolean }) {
   return <span className={`status ${className}`}>{label}</span>
 }
 
-/** 错误恢复建议 */
-interface ErrorSuggestion {
-  label: string
-  action: string
-}
-function analyzeErrorSuggestions(
-  error: string,
-  failedStep: string,
-  screeningResult: Record<string, unknown> | null,
-  currentTimeframe: string,
-): ErrorSuggestion[] {
-  const suggestions: ErrorSuggestion[] = []
-
-  // 重试总是可用
-  suggestions.push({ label: '🔄 重新筛选', action: 'retry' })
-
-  // K线相关错误 → 建议切换周期
-  if (
-    error.includes('K-line') || error.includes('K线') || error.includes('kline') ||
-    error.includes('kline') || error.includes('数据不足') || error.includes('returned empty') ||
-    failedStep === 'kline_fetch'
-  ) {
-    const altTimeframes = ['1d', '1wk', '1mo'].filter(tf => tf !== currentTimeframe)
-    for (const tf of altTimeframes) {
-      const label = tf === '1d' ? '日线(1d)' : tf === '1wk' ? '周线(1wk)' : '月线(1mo)'
-      suggestions.push({ label: `📅 切换至${label}`, action: `switch_${tf}` })
-    }
-  }
-
-  // 规则执行失败 → 建议仅技术面
-  if (error.includes('rule') || error.includes('规则') || failedStep === 'rule_eval') {
-    suggestions.push({ label: '⚙️ 仅执行技术面分析', action: 'tech_only' })
-  }
-
-  // 宏观/外部API 错误 → 建议跳过宏观
-  if (error.includes('macro') || error.includes('宏观') || error.includes('Tavily') || error.includes('timeout')) {
-    if (!suggestions.some(s => s.action === 'tech_only')) {
-      suggestions.push({ label: '⚙️ 跳过宏观数据', action: 'tech_only' })
-    }
-  }
-
-  suggestions.push({ label: '📋 复制错误详情', action: 'copy' })
-
-  return suggestions
-}
-
 function ErrorRecoveryCard({
   error,
   failedStep,
   screeningResult,
   onRetry,
-  onTechOnly,
-  onSwitchTimeframe,
-  currentTimeframe,
 }: {
   error: string
   failedStep: string
   screeningResult: Record<string, unknown> | null
   onRetry: () => void
-  onTechOnly: () => void
-  onSwitchTimeframe: (tf: string) => void
-  currentTimeframe: string
 }) {
-  const suggestions = analyzeErrorSuggestions(error, failedStep, screeningResult, currentTimeframe)
   const warnings = (screeningResult?.warnings as string[]) || []
-
-  function handleSuggestion(suggestion: ErrorSuggestion) {
-    switch (suggestion.action) {
-      case 'retry': onRetry(); break
-      case 'tech_only': onTechOnly(); break
-      case 'copy':
-        navigator.clipboard?.writeText(`错误: ${error}\n${warnings.length ? '警告: ' + warnings.join('; ') : ''}`)
-          .catch(() => undefined)
-        break
-      default:
-        if (suggestion.action.startsWith('switch_')) {
-          onSwitchTimeframe(suggestion.action.replace('switch_', ''))
-        }
-    }
-  }
 
   const stepLabel = (() => {
     if (!failedStep) return ''
@@ -2930,11 +2869,10 @@ function ErrorRecoveryCard({
         </ul>
       )}
       <div className="error-recovery-actions">
-        {suggestions.map(s => (
-          <button key={s.action} className="secondary-button" onClick={() => handleSuggestion(s)}>
-            {s.label}
-          </button>
-        ))}
+        <button className="secondary-button" onClick={onRetry}>重新筛选</button>
+        <button className="secondary-button" onClick={() => {
+          navigator.clipboard?.writeText([error, ...warnings].join('\n')).catch(() => undefined)
+        }}>复制错误详情</button>
       </div>
     </div>
   )

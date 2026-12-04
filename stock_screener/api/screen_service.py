@@ -349,6 +349,7 @@ def run_screening_task(
     progress_log: bool = False,
     chain_key: Optional[str] = None,
     rule_progress_callback: Optional[Callable[[dict], None]] = None,
+    kline_callback: Optional[Callable[[object], None]] = None,
 ):
     """
     执行筛选任务（后台运行）
@@ -487,6 +488,7 @@ def run_screening_task(
                 for f in filter_chain._filters if f.enabled
             ) or len(strategy_chain.list_strategizers()) > 0
 
+        needs_kline = needs_kline or kline_callback is not None
         # 创建 K 线获取器。云端优先读 DB 缓存；本地脚本可通过环境变量继续连接 Futu OpenD。
         fetchers = None
         quote_ctx = None
@@ -637,6 +639,9 @@ def run_screening_task(
                 # 限速
                 time.sleep(0.2)
             
+            if kline_callback is not None and kline_fetched:
+                kline_callback(si.kline_df)
+
             # 步骤2: 应用规则。默认由 DB 规则引擎计算；兼容模式保留旧链路。
             if rule_engine is not None:
                 signal_analysis_loader = None

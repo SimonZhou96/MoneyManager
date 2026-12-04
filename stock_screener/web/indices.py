@@ -1,6 +1,7 @@
 """Daily cash-index charts and descriptive trend signals."""
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as SourceTimeout
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
+import json
 import logging
 from math import isfinite
 from zoneinfo import ZoneInfo
@@ -8,21 +9,49 @@ from zoneinfo import ZoneInfo
 import requests
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import JSONResponse
 
 from potential_analysis.macro_timeseries import MacroCache
 from .auth import CurrentUser, get_db, require_user
 from .index_outlook_jobs import latest_job, submit_job
 from .index_outlook import session_dates
 from .index_macro_news import market_news
+from .index_media_news import market_media_news
 
 router = APIRouter(prefix="/api/indices", tags=["indices"], dependencies=[Depends(require_user)])
+market_news_router = APIRouter(prefix="/api/market-news", tags=["market-news"], dependencies=[Depends(require_user)])
 cache = MacroCache()
 logger = logging.getLogger(__name__)
-# Each upstream has its own pool so stalled Yahoo calls cannot fill Eastmoney's slots.
+# Each upstream has its own pool so stalled calls cannot fill another source's slots.
+SINA_TIMEOUT = 10
+NASDAQ_TIMEOUT = 10
+TENCENT_TIMEOUT = 8
+NAVER_TIMEOUT = 8
+WALLSTREET_TIMEOUT = 10
 EASTMONEY_TIMEOUT = 10
 YAHOO_TIMEOUT = 18
+# AKShare's V8 decoder can crash the process if initialized concurrently.
+SINA_POOL = ThreadPoolExecutor(max_workers=1, thread_name_prefix="indices-sina")
+SINA_GLOBAL_POOL = ThreadPoolExecutor(max_workers=6, thread_name_prefix="indices-sina-global")
+NASDAQ_POOL = ThreadPoolExecutor(max_workers=4, thread_name_prefix="indices-nasdaq")
+TENCENT_POOL = ThreadPoolExecutor(max_workers=6, thread_name_prefix="indices-tencent")
+NAVER_POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="indices-naver")
+WALLSTREET_POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="indices-wallstreet")
 EASTMONEY_POOL = ThreadPoolExecutor(max_workers=4, thread_name_prefix="indices-eastmoney")
 YAHOO_POOL = ThreadPoolExecutor(max_workers=4, thread_name_prefix="indices-yahoo")
+SINA_CODES = {"000001.SS": "sh000001", "399001.SZ": "sz399001"}
+SINA_GLOBAL_CODES = {
+    "^N225": "NKY", "^KS11": "KOSPI", "^KQ11": "KOSDAQ",
+    "^STOXX50E": "SX5E", "^FCHI": "CAC", "^FTSE": "UKX",
+}
+NASDAQ_CODES = {"^NDX": "NDX", "^IXIC": "COMP"}
+TENCENT_CODES = {
+    "^GSPC": "us.INX", "^IXIC": "us.IXIC", "^NDX": "us.NDX", "^HSI": "hkHSI",
+    "000001.SS": "sh000001", "399001.SZ": "sz399001",
+}
+NAVER_CODES = {"^KS11": "KOSPI", "^KQ11": "KOSDAQ"}
+# Instrument IDs paired with the official index feed, not the indicative quote feed.
+WALLSTREET_CODES = {"^STOXX": (132925, 15), "^GDAXIP": (18280, 1)}
 EASTMONEY_CODES = {
     "^NDX": "100.NDX100",
     "^GSPC": "100.SPX",
@@ -54,7 +83,7 @@ INDICES = {
 
 @router.get("")
 def index_catalog():
-    return [{"symbol": symbol, "name": item[0]} for symbol, item in INDICES.items()]
+    return [{"symbol": symbol, "name": item[0], "market": item[3]} for symbol, item in INDICES.items()]
 
 
 def _valid_bar(day, opening, high, low, close):
@@ -65,11 +94,148 @@ def _valid_bar(day, opening, high, low, close):
     return None
 
 
+def _history_window(period, through):
+    end = date.fromisoformat(through) if through else date.today()
+    return end - timedelta(days=366 * int(period.removesuffix("y"))), end
+
+
+def _parse_bars(records, start, end):
+    rows = {}
+    for raw_day, opening, high, low, close in records:
+        try:
+            day = date.fromisoformat(raw_day)
+            prices = [float(value) for value in (opening, high, low, close)]
+        except (TypeError, ValueError):
+            continue
+        if start <= day <= end:
+            bar = _valid_bar(day.isoformat(), *prices)
+            if bar:
+                rows[day] = bar
+    return [rows[day] for day in sorted(rows)]
+
+
+def _load_sina(symbol, period, through):
+    import akshare as ak
+
+    start, end = _history_window(period, through)
+    fetch = getattr(ak, "index_zh_daily_sina", None) or ak.stock_zh_index_daily
+    frame = fetch(symbol=SINA_CODES[symbol])
+    rows = {}
+    for row in frame.itertuples(index=False):
+        try:
+            day = date.fromisoformat(row.date.isoformat()[:10])
+            bar = _valid_bar(day.isoformat(), float(row.open), float(row.high), float(row.low), float(row.close))
+        except (AttributeError, TypeError, ValueError):
+            continue
+        if bar and start <= day <= end:
+            rows[day] = bar
+    return [rows[day] for day in sorted(rows)]
+
+
+def _load_sina_global(symbol, period, through):
+    start, end = _history_window(period, through)
+    response = requests.get(
+        "https://gi.finance.sina.com.cn/hq/daily",
+        params={"symbol": SINA_GLOBAL_CODES[symbol], "num": 1000},
+        timeout=(3, 6),
+    )
+    response.raise_for_status()
+    data = response.json()["result"]["data"]
+    records = ((row.get("d"), row.get("o"), row.get("h"), row.get("l"), row.get("c")) for row in data)
+    return _parse_bars(records, start, end)
+
+
+def _load_tencent(symbol, period, through):
+    start, end = _history_window(period, through)
+    code = TENCENT_CODES[symbol]
+    path = "kline/kline" if code.startswith("us.") else "fqkline/get"
+    param = f"{code},day,,,640"
+    if not code.startswith("us."):
+        param += ",qfq"
+    response = requests.get(
+        f"https://web.ifzq.gtimg.cn/appstock/app/{path}",
+        params={"param": param},
+        timeout=(3, 5),
+    )
+    response.raise_for_status()
+    data = response.json()["data"][code]["day"]
+    # Tencent's daily format is date, open, close, high, low, volume.
+    records = ((day, opening, high, low, close) for day, opening, close, high, low, *_ in data)
+    return _parse_bars(records, start, end)
+
+
+def _load_naver(symbol, period, through):
+    start, end = _history_window(period, through)
+    response = requests.get(
+        "https://api.finance.naver.com/siseJson.naver",
+        params={
+            "symbol": NAVER_CODES[symbol], "requestType": 1, "timeframe": "day",
+            "startTime": start.strftime("%Y%m%d"), "endTime": end.strftime("%Y%m%d"),
+        },
+        timeout=(3, 5),
+    )
+    response.raise_for_status()
+    # The endpoint returns a single-quoted header followed by JSON data rows.
+    _, separator, payload = response.text.partition("],")
+    if not separator:
+        return []
+    data = json.loads("[" + payload)
+    records = ((day, opening, high, low, close) for day, opening, high, low, close, *_ in data)
+    return _parse_bars(records, start, end)
+
+
+def _load_wallstreet(symbol, period, through):
+    start, end = _history_window(period, through)
+    instrument, market = WALLSTREET_CODES[symbol]
+    response = requests.get(
+        "https://www.wallstreet-online.de/_rpc/json/instrument/history/getHistoricalData",
+        params={
+            "instId": instrument, "marketId": market, "agg": "d",
+            "fromDate": start.isoformat(), "toDate": end.isoformat(),
+        },
+        timeout=(3, 6),
+    )
+    response.raise_for_status()
+    payload = response.json()
+    if payload.get("agg") != "d":
+        raise ValueError("unexpected wallstreetONLINE chart interval")
+    records = (
+        (datetime.fromtimestamp(stamp / 1000, timezone.utc).date().isoformat(), opening, high, low, close)
+        for stamp, opening, high, low, close, *_ in payload["chart"]["rows"]
+    )
+    return _parse_bars(records, start, end)
+
+
+def _load_nasdaq(symbol, period, through):
+    start, end = _history_window(period, through)
+    response = requests.get(
+        f"https://api.nasdaq.com/api/quote/{NASDAQ_CODES[symbol]}/historical",
+        params={
+            "assetclass": "index", "limit": 4000,
+            "fromdate": start.isoformat(), "todate": end.isoformat(),
+        },
+        headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"},
+        timeout=(3, 6),
+    )
+    response.raise_for_status()
+    data = response.json().get("data") or {}
+    rows = {}
+    for item in (data.get("tradesTable") or {}).get("rows") or []:
+        try:
+            day = datetime.strptime(item["date"], "%m/%d/%Y").date()
+            prices = [float(item[field].replace(",", "")) for field in ("open", "high", "low", "close")]
+            bar = _valid_bar(day.isoformat(), *prices)
+        except (ValueError, KeyError, TypeError, AttributeError):
+            continue
+        if bar and start <= day <= end:
+            rows[day] = bar
+    return [rows[day] for day in sorted(rows)]
+
+
 def _load_eastmoney(symbol, period, through):
     secid = EASTMONEY_CODES[symbol]
     market, code = secid.split(".")
-    end = date.fromisoformat(through) if through else date.today()
-    start = end - timedelta(days=366 * int(period.removesuffix("y")))
+    start, end = _history_window(period, through)
     response = requests.get(
         "https://push2his.eastmoney.com/api/qt/stock/kline/get",
         params={
@@ -112,11 +278,19 @@ def _load_yahoo(symbol, period, through):
 
 
 def load_bars(symbol, period="2y", *, through=None):
-    sources = [("Yahoo Finance", _load_yahoo, YAHOO_POOL, YAHOO_TIMEOUT)]
-    if symbol in EASTMONEY_CODES:
-        sources.insert(0, ("东方财富", _load_eastmoney, EASTMONEY_POOL, EASTMONEY_TIMEOUT))
-
-    for source, fetch, pool, timeout in sources:
+    sources = (
+        (NASDAQ_CODES, "纳斯达克官网", _load_nasdaq, NASDAQ_POOL, NASDAQ_TIMEOUT),
+        (SINA_CODES, "新浪财经", _load_sina, SINA_POOL, SINA_TIMEOUT),
+        (NAVER_CODES, "Naver Finance", _load_naver, NAVER_POOL, NAVER_TIMEOUT),
+        (SINA_GLOBAL_CODES, "新浪财经", _load_sina_global, SINA_GLOBAL_POOL, SINA_TIMEOUT),
+        (TENCENT_CODES, "腾讯证券", _load_tencent, TENCENT_POOL, TENCENT_TIMEOUT),
+        (WALLSTREET_CODES, "wallstreetONLINE", _load_wallstreet, WALLSTREET_POOL, WALLSTREET_TIMEOUT),
+        (EASTMONEY_CODES, "东方财富", _load_eastmoney, EASTMONEY_POOL, EASTMONEY_TIMEOUT),
+        (INDICES, "Yahoo Finance", _load_yahoo, YAHOO_POOL, YAHOO_TIMEOUT),
+    )
+    for codes, source, fetch, pool, timeout in sources:
+        if symbol not in codes:
+            continue
         future = pool.submit(fetch, symbol, period, through)
         try:
             rows = future.result(timeout=timeout)
@@ -149,8 +323,15 @@ def index_history(symbol: str):
 
     try:
         payload = cache.get((symbol, now.date(), now.hour >= cutoff), completed)
-    except Exception as exc:
-        raise HTTPException(503, "所有可用行情源均未返回完整指数日线，请稍后重试") from exc
+    except Exception:
+        return JSONResponse(
+            status_code=503,
+            content={
+                "ok": False,
+                "error_code": "INDEX_HISTORY_UNAVAILABLE",
+                "message": "所有可用行情源均未返回完整指数日线，请稍后重试",
+            },
+        )
     rows = payload["rows"]
     closes = [r["close"] for r in rows]
     signal, momentum = "数据不足", None
@@ -171,6 +352,24 @@ def index_macro_news(symbol: str):
     if symbol not in INDICES:
         raise HTTPException(404, "未知指数")
     return market_news(INDICES[symbol][3])
+
+
+@router.get("/{symbol}/media-news")
+def index_media_news(symbol: str):
+    if symbol not in INDICES:
+        raise HTTPException(404, "未知指数")
+    return market_media_news(INDICES[symbol][3])
+
+
+@market_news_router.get("/{market}/official")
+def market_official_feed(market: str):
+    return market_news("CN" if market == "A" else market)
+
+
+@market_news_router.get("/{market}/media")
+def market_media_feed(market: str):
+    return market_media_news("CN" if market == "A" else market)
+
 
 @router.get("/{symbol}/outlook")
 def latest_index_outlook(symbol: str, user: CurrentUser = Depends(require_user), db=Depends(get_db)):

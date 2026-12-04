@@ -152,6 +152,7 @@ class LLMProviderFactory:
     DEFAULT_PROVIDER_ORDER = ["openai_compatible", "codex_responses", "deepseek", "kimi"]
     DEFAULT_OPENAI_MODEL = "gpt-6-luna"
     DEFAULT_CODEX_MODEL = "gpt-6.1-sol"
+    DEFAULT_KIMI_MODEL = "kimi-k3"
 
     @staticmethod
     def from_env(settings: AnalysisSettings) -> LLMProvider:
@@ -177,7 +178,7 @@ class LLMProviderFactory:
                 return NullLLMProvider()
             return KimiLLMProvider(
                 api_key=api_key,
-                model="kimi-k2.6",
+                model=LLMProviderFactory.DEFAULT_KIMI_MODEL,
                 api_base="https://api.moonshot.cn/v1",
                 timeout_sec=settings.timeout_sec,
             )

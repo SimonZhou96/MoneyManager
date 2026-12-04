@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { api } from '../../api'
+import type { IndexNewsFeed, NewsItem } from '../marketAnalysis/components/IndexMacroNews'
 import './reports.css'
 
 export type ReportAnalysis = {
@@ -57,12 +58,22 @@ type IndexOutlookContent = {
   calendar_note?: string
 }
 
+type PreviousReport = { report_id: string; task_date: string; summary: string; title?: string; match_reasons?: string[] }
+
 export type ReportContent = {
   index_outlook?: IndexOutlookContent
   explanation?: string
   ai_note?: string
-  news?: { title: string; url: string; source: string; published_at: string | null }[]
+  news?: NewsItem[]
   unavailable_sources?: string[]
+  media_news?: IndexNewsFeed
+  previous_reports?: PreviousReport[]
+  instrument_context?: {
+    previous_reports: PreviousReport[]
+    official_news: IndexNewsFeed
+    media_news: IndexNewsFeed
+    screening_passed: boolean
+  }
   schema_version: number
   overview: { task_id: string; task_type: string; task_date: string; timeframe: string; passed_count: number }
   markets: ReportMarket[]
@@ -110,6 +121,32 @@ function TextList({ title, items }: { title: string; items?: string[] }) {
   return <div className="report-content-group"><h4>{title}</h4><ul>{items.map((item, index) => <li key={`${item}-${index}`}>{item}</li>)}</ul></div>
 }
 
+function IndexReportNews({ title, items, unavailable, partial = false }: {
+  title: string; items?: NewsItem[]; unavailable?: string[]; partial?: boolean
+}) {
+  return <section className="report-content-section">
+    <h3>{title}</h3>
+    {partial ? <p>GDELT 新闻搜索暂不可用，分析时只查到了其最近 15 分钟的收录窗口。</p>
+      : !!unavailable?.length && <p>暂不可读：{unavailable.join('、')}</p>}
+    {items?.length ? <ul>{items.map(item => <li key={item.url}>
+      <a href={/^https?:\/\//i.test(item.url) ? item.url : undefined} target="_blank" rel="noopener noreferrer">{item.title}</a>
+      {' · '}{item.source}{item.published_at && ' · ' + (item.published_at.length === 10 ? item.published_at : reportTime(item.published_at))}
+      {item.seen_at && ' · GDELT 收录于 ' + reportTime(item.seen_at)}
+    </li>)}</ul> : !unavailable?.length && <p>暂无可用消息。</p>}
+  </section>
+}
+
+function PreviousReports({ reports }: { reports?: PreviousReport[] }) {
+  if (!reports?.length) return null
+  return <section className="report-content-section">
+    <h3>本次参考的历史报告</h3>
+    <ul>{reports.map(item => <li key={item.report_id}>
+      <a href={'?page=reports&report_id=' + encodeURIComponent(item.report_id)}>{item.task_date} · {item.title || item.summary || '查看报告'}</a>
+      {!!item.match_reasons?.length && <small> · {item.match_reasons.join(' · ')}</small>}
+    </li>)}</ul>
+  </section>
+}
+
 function IndexOutlookReport({ content, outlook }: { content: ReportContent; outlook: IndexOutlookContent }) {
   const points = (value: number) => value.toLocaleString('zh-CN', { maximumFractionDigits: 2 }) + ' 点'
   const figures = [
@@ -133,28 +170,27 @@ function IndexOutlookReport({ content, outlook }: { content: ReportContent; outl
       {content.explanation && <p style={{ whiteSpace: 'pre-wrap' }}>{content.explanation}</p>}
       {content.ai_note && <p>{content.ai_note}</p>}
     </section>
-    <section className="report-content-section">
-      <h3>分析时的官方宏观消息</h3>
-      {!!content.unavailable_sources?.length && <p>暂不可读：{content.unavailable_sources.join('、')}</p>}
-      {content.news?.length ? <ul>{content.news.map(item => <li key={item.url}>
-        <a href={/^https?:\/\//i.test(item.url) ? item.url : undefined} target="_blank" rel="noopener noreferrer">{item.title}</a>
-        {' · '}{item.source}{item.published_at && ' · ' + (item.published_at.length === 10 ? item.published_at : reportTime(item.published_at))}
-      </li>)}</ul> : <p>暂无可用消息。</p>}
-    </section>
+    <IndexReportNews title="分析时的官方宏观消息" items={content.news} unavailable={content.unavailable_sources} />
+    {content.media_news && <IndexReportNews title="分析时的媒体报道" items={content.media_news.items}
+      unavailable={content.media_news.unavailable_sources} partial={content.media_news.status === 'partial'} />}
+    <PreviousReports reports={content.previous_reports} />
   </div>
 }
 
 function ReportContentView({ content }: { content?: ReportContent }) {
   if (!content) return <div className="report-content-empty">该报告暂无结构化正文。</div>
   if (content.index_outlook) return <IndexOutlookReport content={content} outlook={content.index_outlook} />
+  const context = content.instrument_context
   return <div className="report-structured">
     <section className="report-content-section"><h3>任务概况</h3>
       <dl className="report-facts"><div><dt>任务日期</dt><dd>{content.overview?.task_date || '—'}</dd></div>
         <div><dt>分析周期</dt><dd>{content.overview?.timeframe || '—'}</dd></div>
-        <div><dt>入选数量</dt><dd>{content.overview?.passed_count ?? 0} 只</dd></div></dl>
+        {context ? <div><dt>规则结果</dt><dd>{context.screening_passed ? '通过筛选' : '未通过筛选'}</dd></div>
+          : <div><dt>入选数量</dt><dd>{content.overview?.passed_count ?? 0} 只</dd></div>}</dl>
+      {content.ai_note && <p>{content.ai_note}</p>}
     </section>
     {(content.markets || []).map(market => <section className="report-content-section" key={market.market}>
-      <h3>{market.market_label || market.market} · 入选分析</h3>
+      <h3>{market.market_label || market.market} · {context ? '个股分析' : '入选分析'}</h3>
       {!!market.hot_sectors?.length && <p className="report-market-hot">热点方向：{market.hot_sectors.join('、')}</p>}
       <div className="report-stock-list">{market.stocks.map(stock => <article className="report-stock-card" key={stock.code}>
         <header><div><h4>{stock.name}</h4><span className="report-stock-code">{stock.code}</span></div>
@@ -176,6 +212,13 @@ function ReportContentView({ content }: { content?: ReportContent }) {
         </ul></div>}
       </article>)}</div>
     </section>)}
+    {context && <>
+      <IndexReportNews title="分析时的官方宏观消息" items={context.official_news.items}
+        unavailable={context.official_news.unavailable_sources} />
+      <IndexReportNews title="分析时的媒体报道" items={context.media_news.items}
+        unavailable={context.media_news.unavailable_sources} partial={context.media_news.status === 'partial'} />
+      <PreviousReports reports={context.previous_reports} />
+    </>}
     {content.disclaimer && <p className="report-content-disclaimer">{content.disclaimer}</p>}
   </div>
 }
@@ -272,7 +315,7 @@ export function ReportsPage() {
       : <form className="panel reports-search" onSubmit={event => { event.preventDefault(); navigateReports({ q: keyword.trim(), page: 1, reportId: '', type, date }) }}>
         <div className="report-tags">
           <label>报告类型 <select value={type} onChange={event => setType(event.target.value)}>
-            <option value="">全部</option><option value="index_outlook">指数分析</option>
+            <option value="">全部</option><option value="index_outlook">指数分析</option><option value="single_stock">个股分析</option>
           </select></label>
           <label>生成日期 <input type="date" value={date} onChange={event => setDate(event.target.value)} /></label>
         </div>

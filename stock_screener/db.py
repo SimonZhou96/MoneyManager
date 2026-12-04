@@ -1416,23 +1416,26 @@ class MarketDatabase:
                     item[field] = float(item[field])
         return result
 
-    def search_stocks_by_name(self, market: str, keyword: str, limit: int = 10) -> List[dict]:
+    def search_stocks_by_name(self, market: Optional[str], keyword: str, limit: int = 10) -> List[dict]:
         """Search the deduplicated stock-pool catalog by name or code."""
         from worker.names import simplified
         keyword = simplified(keyword)
         pattern, prefix = f"%{keyword}%", f"{keyword}%"
+        market_filter = "market=%s" if market is not None else "market IN ('HK', 'US', 'A')"
+        market_args = (market,) if market is not None else ()
         with self.conn.cursor() as cursor:
             cursor.execute(
-                f"""SELECT code, name, sector, industry, market_cap
+                f"""SELECT code, name, sector, industry, market_cap, market
                     FROM ({self.stock_catalog_sql()}) catalog
-                    WHERE market=%s AND (name LIKE %s OR code LIKE %s OR name_zh LIKE %s OR name_en LIKE %s)
+                    WHERE {market_filter} AND (name LIKE %s OR code LIKE %s OR name_zh LIKE %s OR name_en LIKE %s)
                     ORDER BY CASE WHEN name=%s THEN 0 WHEN name LIKE %s THEN 1 ELSE 2 END,
                              market_cap DESC, code
                     LIMIT %s""",
-                (market, pattern, pattern, pattern, pattern, keyword, prefix, int(limit)),
+                (*market_args, pattern, pattern, pattern, pattern, keyword, prefix, int(limit)),
             )
             return [{"code": r[0], "name": r[1] or "", "sector": r[2] or "",
-                     "industry": r[3] or "", "market_cap": float(r[4]) if r[4] is not None else None}
+                     "industry": r[3] or "", "market_cap": float(r[4]) if r[4] is not None else None,
+                     "market": r[5]}
                     for r in (cursor.fetchall() or [])]
 
     def get_catalog_instrument_types(self, market: str) -> Dict[str, str]:

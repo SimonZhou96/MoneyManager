@@ -1,10 +1,9 @@
 import React, { useEffect, useState } from 'react'
 import { api } from '../../api'
 import { IndexOutlook } from './components/IndexOutlook'
-import { IndexMacroNews } from './components/IndexMacroNews'
 import { KlineChart } from './components/KlineChart'
 
-type IndexItem = { symbol: string; name: string }
+type IndexItem = { symbol: string; name: string; market: string }
 type Bar = { date: string; open: number; high: number; low: number; close: number }
 type History = { rows: Bar[]; momentum: number | null; signal: string; source?: string }
 
@@ -39,9 +38,8 @@ function IndexHistory({ item }: { item: IndexItem }) {
   </section>
 }
 
-export function IndexAnalysisPage() {
+export function IndexAnalysisPage({ symbol, onSelect }: { symbol: string; onSelect: (item: IndexItem) => void }) {
   const [items, setItems] = useState<IndexItem[]>([])
-  const [symbol, setSymbol] = useState('^NDX')
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
@@ -54,13 +52,14 @@ export function IndexAnalysisPage() {
   }, [attempt])
   const item = items.find(entry => entry.symbol === symbol)
   return <>
-    <h1>指数分析</h1>
     {error ? <p role="alert">{error} <button onClick={() => setAttempt(n => n + 1)}>重试</button></p>
       : !item ? <p role="status">正在加载指数列表…</p>
-      : <><label>选择指数　<select value={symbol} onChange={e => setSymbol(e.target.value)}>
+      : <><label>选择指数　<select value={symbol} onChange={e => {
+        const next = items.find(entry => entry.symbol === e.target.value)
+        if (next) onSelect(next)
+      }}>
         {items.map(entry => <option key={entry.symbol} value={entry.symbol}>{entry.name}</option>)}
       </select></label><IndexHistory key={'IndexHistory:' + symbol} item={item} />
-        <IndexMacroNews key={'IndexMacroNews:' + symbol} symbol={symbol} />
         <IndexOutlook key={'IndexOutlook:' + symbol} symbol={symbol} /></>}
   </>
 }

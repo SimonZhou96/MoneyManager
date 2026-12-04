@@ -9,6 +9,7 @@ from xml.etree import ElementTree
 import requests
 
 from potential_analysis.macro_timeseries import MacroCache
+from .market_news_cache import news_redis, shared_feed
 
 logger = logging.getLogger(__name__)
 cache = MacroCache(success_ttl=900, failure_ttl=900)
@@ -94,7 +95,7 @@ def get_source(feed):
         return [], name
 
 
-def market_news(market):
+def _read_market(market):
     feeds = FEEDS.get(market, ())
     if not feeds:
         return {"items": [], "unavailable_sources": [], "status": "unconfigured"}
@@ -108,3 +109,14 @@ def market_news(market):
         "unavailable_sources": unavailable,
         "status": "unavailable" if len(unavailable) == len(feeds) else "ok",
     }
+
+
+def market_news(market):
+    market = "CN" if market == "A" else market
+    if market not in FEEDS:
+        return {"items": [], "unavailable_sources": [], "status": "unconfigured"}
+    return shared_feed(
+        news_redis(), f"market:official:v1:{market}", lambda: _read_market(market),
+        lambda: {"items": [], "unavailable_sources": [name for name, _ in FEEDS[market]], "status": "unavailable"},
+        success_ttl=900, failure_ttl=900,
+    )

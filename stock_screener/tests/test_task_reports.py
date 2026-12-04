@@ -75,6 +75,39 @@ class TaskReportTests(unittest.TestCase):
         with patch('task_reports.MySqlReportRepository', return_value=self.store):
             return self.publish(None, self.db, 'market', 'job-one', ['HK', 'US'], '1d', self.records, 'chain')
 
+    def test_explicit_stock_report_keeps_rejected_status_and_historical_context(self):
+        context = {
+            "screening_passed": False,
+            "previous_reports": [{"report_id": "earlier", "summary": "前次判断"}],
+            "recent_ohlc": [{"open": 10, "high": 11, "low": 9, "close": 10}],
+            "official_news": {"items": []}, "media_news": {"items": []},
+        }
+        with patch('task_reports.MySqlReportRepository', return_value=self.store), \
+                patch('task_reports.run_signal_analysis_for_market', side_effect=self.analyze) as analyze:
+            report = self.publish(None, self.db, 'single_stock', 'chosen-stock', ['US'], '1d',
+                                  {'US': self.records['US']}, instrument_context=context)
+        self.assertEqual(report["passed_count"], 0)
+        self.assertEqual(report["content"]["instrument_context"], context)
+        self.assertEqual(analyze.call_args.kwargs["rows"][0].instrument_report_context, context)
+
+    def test_prior_report_query_binds_owner_market_exact_instrument_and_cutoff(self):
+        from contextlib import nullcontext
+        from unittest.mock import Mock
+        from report_store import MySqlReportRepository
+        cursor = Mock()
+        cursor.fetchall.return_value = []
+        repo = MySqlReportRepository(SimpleNamespace(conn=SimpleNamespace(cursor=lambda: nullcontext(cursor))))
+        self.assertEqual(repo.recent_for_instrument(
+            "single_stock", "owner", "US", "US.AAPL", "2026-12-04", timeframe="1d",
+        ), [])
+        sql, params = cursor.execute.call_args.args
+        self.assertIn("normalized_code=%s", sql)
+        self.assertIn("r.task_date < %s", sql)
+        self.assertIn("LIMIT 3", sql)
+        self.assertEqual(params[:3], ("single_stock", "2026-12-04", '"US"'))
+        self.assertEqual(json.loads(params[3]), ["US.AAPL", "AAPL"])
+        self.assertEqual(params[4:], ("1d", "owner", "US", "US.AAPL"))
+
     def test_multiple_markets_publish_one_structured_task_document(self):
         with patch('task_reports.run_signal_analysis_for_market', side_effect=self.analyze):
             result = self.run_report()

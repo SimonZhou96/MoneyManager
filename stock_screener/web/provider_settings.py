@@ -207,10 +207,10 @@ def _test_connection(provider_key: str, values: dict[str, str]) -> str:
                     "model": provider.model,
                     "messages": [{"role": "user", "content": 'Return the JSON object {"ok":true}.'}],
                     **provider.chat_options(),
-                    "max_tokens": 32,
+                    "max_tokens": 256,
                     "response_format": {"type": "json_object"},
                 },
-                timeout=(3, 15),
+                timeout=(3, 25),
             )
         else:
             test_payload = {

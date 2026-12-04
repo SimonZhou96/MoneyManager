@@ -316,6 +316,7 @@ class ScreeningSignalRow:
     main_force_chip_data: str = ""
     main_force_missing_data: str = ""
     raw: Dict[str, str] = field(default_factory=dict)
+    instrument_report_context: Dict[str, Any] = field(default_factory=dict)
 
     @classmethod
     def from_record(cls, row: dict, index: int, default_market: str) -> "ScreeningSignalRow":

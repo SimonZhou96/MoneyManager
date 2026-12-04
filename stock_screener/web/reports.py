@@ -27,7 +27,7 @@ class ReportRetryRequest(BaseModel):
 @router.get('')
 def list_reports(q: str = Query(default='', max_length=500), page: int = Query(default=1, ge=1),
                  page_size: int = Query(default=20, ge=1, le=100),
-                 task_type: Literal['index_outlook'] | None = None, generated_date: date | None = None,
+                 task_type: Literal['index_outlook', 'single_stock'] | None = None, generated_date: date | None = None,
                  user: CurrentUser = Depends(require_user), store=Depends(report_repository)):
     return store.search(q, page, page_size, user_id=user.user_id, task_type=task_type,
                         generated_date=generated_date)

@@ -110,6 +110,52 @@ class MySqlReportRepository:
             raise BusinessError("REPORT_STORE_UNAVAILABLE", "报告详情读取暂不可用，请稍后重试") from exc
         return _row_to_report(row) if row else None
 
+    def recent_for_instrument(self, task_type, user_id, market, code, before, *, timeframe=None,
+                              keywords="", additional_indexes=(), limit=3, generated_before=None,
+                              since=None, include_reference_date=False):
+        """Find earlier owned reports in a bounded set of exact instrument codes."""
+        if not user_id:
+            return []
+        codes = [code]
+        if task_type == "index_outlook":
+            owner = """SELECT 1 FROM index_outlook_jobs WHERE job_id=r.task_id COLLATE utf8mb4_unicode_ci
+                       AND user_id=%s AND status='succeeded'"""
+            codes.extend(additional_indexes)
+        elif task_type == "single_stock":
+            # Older reports and stock-run tables can have different utf8mb4 collations.
+            owner = """SELECT 1 FROM single_stock_runs WHERE run_id=r.task_id COLLATE utf8mb4_0900_ai_ci AND user_id=%s
+                       AND market=%s AND normalized_code=%s AND status='completed'"""
+            codes.append(code.split(".", 1)[-1] if code.startswith(("SH.", "SZ.", "BJ.", "HK.", "US.")) else code)
+        else:
+            return []
+        owner_params = [user_id] if task_type == "index_outlook" else [user_id, market, code]
+        period_clause = " AND r.timeframe=%s" if timeframe else ""
+        date_operator = "<=" if include_reference_date else "<"
+        generated_clause = " AND r.generated_at < %s" if generated_before else ""
+        since_clause = " AND r.task_date >= %s" if since else ""
+        columns = ", ".join("r." + column for column in _REPORT_COLUMNS)
+        tokens = " ".join(dict.fromkeys(self.analyzer.tokenize(keywords)))
+        select_score = ", MATCH(r.search_tokens) AGAINST (%s IN NATURAL LANGUAGE MODE)" if tokens else ""
+        order_score = f"{len(_REPORT_COLUMNS) + 1} DESC, " if tokens else ""
+        limit = min(50, max(1, int(limit)))
+        with self.database.conn.cursor() as cursor:
+            cursor.execute(
+                f"""SELECT {columns}{select_score} FROM screening_reports r
+                    WHERE r.task_type=%s AND r.task_date {date_operator} %s
+                      AND JSON_CONTAINS(r.markets_json, CAST(%s AS JSON))
+                      AND JSON_OVERLAPS(r.codes_json, CAST(%s AS JSON))
+                      {period_clause}{generated_clause}{since_clause} AND EXISTS ({owner})
+                    ORDER BY {order_score}r.task_date DESC, r.generated_at DESC, r.report_id DESC LIMIT {limit}""",
+                (*([tokens] if tokens else []), task_type, before, _json(market), _json(codes),
+                 *([timeframe] if timeframe else []),
+                 *([_mysql_datetime(generated_before)] if generated_before else []),
+                 *([since] if since else []), *owner_params),
+            )
+            return [
+                {**_row_to_report(row), "keyword_relevance": float(row[-1] or 0)}
+                if tokens else _row_to_report(row) for row in cursor.fetchall()
+            ]
+
     def search(self, q: str = "", page: int = 1, page_size: int = 20, *, user_id=None, task_type=None, generated_date=None) -> dict:
         if page < 1 or not 1 <= page_size <= 100 or page * page_size > 10000:
             raise BusinessError("INVALID_REPORT_PAGINATION", "报告分页参数超出范围")
@@ -295,6 +341,17 @@ def _mysql_date(value: str | date) -> date:
     return value if isinstance(value, date) else date.fromisoformat(str(value))
 
 
+def _serialize_report_dates(report: dict) -> None:
+    generated_at = report.get("generated_at")
+    if isinstance(generated_at, datetime):
+        # MySQL DATETIME drops the zone; report writes are normalized to UTC.
+        utc = generated_at if generated_at.tzinfo else generated_at.replace(tzinfo=timezone.utc)
+        report["generated_at"] = utc.astimezone(timezone.utc).isoformat()
+    task_date = report.get("task_date")
+    if isinstance(task_date, date):
+        report["task_date"] = task_date.isoformat()
+
+
 def _row_to_report(row, *, include_content: bool = True) -> dict:
     if not row:
         return {}
@@ -312,10 +369,7 @@ def _row_to_report(row, *, include_content: bool = True) -> dict:
     for source, target in (("markets_json", "markets"), ("codes_json", "codes"),
                            ("names_json", "names"), ("content_json", "content")):
         report[target] = report.pop(source)
-    for field in ("generated_at", "task_date"):
-        value = report.get(field)
-        if isinstance(value, (datetime, date)):
-            report[field] = value.isoformat()
+    _serialize_report_dates(report)
     report.pop("search_tokens", None)
     if not include_content:
         report.pop("content", None)
@@ -333,10 +387,7 @@ def _row_to_list_report(row) -> dict:
     report = dict(zip(names, row))
     for source, target in (("markets_json", "markets"), ("codes_json", "codes"), ("names_json", "names")):
         report[target] = _decode_json(report.pop(source))
-    for field in ("generated_at", "task_date"):
-        value = report.get(field)
-        if isinstance(value, (datetime, date)):
-            report[field] = value.isoformat()
+    _serialize_report_dates(report)
     report.pop("relevance", None)
     report.pop("exact_match", None)
     return report

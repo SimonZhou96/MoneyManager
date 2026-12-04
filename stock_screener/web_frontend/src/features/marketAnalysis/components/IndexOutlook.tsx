@@ -57,7 +57,7 @@ export function IndexOutlook({ symbol }: { symbol: string }) {
     <h2>AI 指数助手</h2>
     <p>分析未来 5 个交易日的方向、参考收盘点位和盘中上下行点位。</p>
     <button className="primary" type="button" onClick={submit} disabled={loading || submitting || active}>
-      {submitting ? '正在提交…' : job?.status === 'failed' ? '重试分析' : '分析未来一周'}
+      {submitting ? '正在提交…' : job?.status === 'failed' ? '重试生成' : '生成未来一周报告'}
     </button>
     <div role="status">
       {loading && <p>正在读取最近任务…</p>}

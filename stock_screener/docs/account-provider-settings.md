@@ -21,9 +21,10 @@ options are not account-editable fields. Account-scoped tasks use the built-in
 provider defaults for those values. For example, OpenAI Chat Completions uses
 the `https://api.openai.com` endpoint and `gpt-6-luna` model; OpenAI Responses
 uses the same endpoint and `gpt-6.1-sol` model. Kimi uses the Moonshot API at
-`https://api.moonshot.cn/v1` and `kimi-k2.6` in non-thinking mode. It is
+`https://api.moonshot.cn/v1` and `kimi-k3` with low reasoning effort. It is
 attempted after existing providers in the default order. The Kimi connection
-check makes one short JSON completion request. Kimi keys use the existing
+check makes one short JSON completion request. Newly generated index outlook
+reports record the successful model in `content.ai_model`. Kimi keys use the existing
 encrypted account storage without a schema migration. Scheduled jobs can
 configure `KIMI_API_KEY` in their environment.
 The public API rejects non-key fields even if a client submits them. Previously

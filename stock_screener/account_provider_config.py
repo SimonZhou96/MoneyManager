@@ -78,7 +78,7 @@ API_KEY_PROVIDER_GROUPS: tuple[ProviderGroup, ...] = (
         ), True,
     ),
     ProviderGroup(
-        "llm_kimi", "Kimi", "填写 Kimi 开放平台的 API Key。默认模型为 kimi-k2.6。", (
+        "llm_kimi", "Kimi", "填写 Kimi 开放平台的 API Key。默认模型为 kimi-k3。", (
             _field("api_key", "KIMI_API_KEY", "API Key", secret=True, placeholder="留空表示保留已保存的 Key"),
         ), True,
     ),
