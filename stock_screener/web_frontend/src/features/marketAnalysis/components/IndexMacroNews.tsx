@@ -6,7 +6,8 @@ export type NewsItem = { title: string; url: string; source: string; published_a
 export type IndexNewsFeed = {
   items: NewsItem[]
   unavailable_sources: string[]
-  status: 'ok' | 'partial' | 'unavailable' | 'unconfigured'
+  status: 'ok' | 'partial' | 'stale' | 'unavailable' | 'unconfigured'
+  last_success_at?: string
 }
 
 const dateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
@@ -54,10 +55,12 @@ function IndexMacroNews({ market, media = false }: { market: string; media?: boo
       : !feed ? <p role="status">{media ? '正在读取媒体报道…' : '正在读取官方 RSS…'}</p>
       : feed.status === 'unconfigured' ? <p>{media ? '该市场暂无媒体报道来源。' : '该市场暂无已接入的官方 RSS。'}</p>
       : <>
-        {feed.status === 'partial' ? <p role="status">GDELT 新闻搜索暂不可用，当前只显示其最近 15 分钟收录的报道。</p>
+        {feed.status === 'stale' ? <p role="status">采集更新延迟，正在显示已保存的报道。</p>
+          : feed.status === 'partial' ? <p role="status">GDELT 新闻搜索暂不可用，当前只显示其最近 15 分钟收录的报道。</p>
           : feed.unavailable_sources.length > 0 && <p role="status">
           暂时无法读取：{feed.unavailable_sources.join('、')}。稍后重新打开可查看更新。
         </p>}
+        {feed.last_success_at && <p className="index-macro-meta">最近采集于 {displayDate(feed.last_success_at)}</p>}
         {feed.items.length > 0 ? <ul>
           {feed.items.map(item => <li key={item.url}>
             <a href={item.url} target="_blank" rel="noopener noreferrer">{item.title}</a>
@@ -68,7 +71,7 @@ function IndexMacroNews({ market, media = false }: { market: string; media?: boo
             </div>
           </li>)}
         </ul> : feed.status === 'partial' ? <p>最近 15 分钟暂无匹配报道。</p>
-          : feed.status === 'ok' && <p>{media ? '过去 7 天暂无匹配报道。' : '官方来源暂无消息。'}</p>}
+          : (feed.status === 'ok' || feed.status === 'stale') && <p>{media ? '已采集的报道里暂无匹配。' : '官方来源暂无消息。'}</p>}
       </>}
   </section>
 }

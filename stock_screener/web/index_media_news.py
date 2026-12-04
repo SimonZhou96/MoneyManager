@@ -1,33 +1,26 @@
-"""Market-level GDELT headlines shared by the index page and report worker."""
-from datetime import datetime, timezone
+"""Collect the global GDELT RSS into a seven-day market news archive."""
+from datetime import datetime, timedelta, timezone
+from hashlib import sha256
 from html import unescape
+import json
 import logging
 import re
-from threading import Lock
-from time import monotonic, sleep
+from time import time
 import unicodedata
 from urllib.parse import parse_qsl, urlsplit
 from xml.etree import ElementTree
 
-from redis.exceptions import RedisError
+from pymysql import MySQLError
 import requests
 
-from potential_analysis.macro_timeseries import MacroCache
+from db import MarketDatabase
 from .index_macro_news import feed_entries, publication_date
-from .market_news_cache import news_redis, shared_feed
+from .config import mysql_config_from_env
 
 logger = logging.getLogger(__name__)
-GDELT_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
 GDELT_LATEST_RSS = "https://data.gdeltproject.org/gdeltv3/gal/feed.rss"
-SUCCESS_TTL = 900
-LATEST_TTL = 300
-FAILURE_TTL = 60
-MIN_REQUEST_INTERVAL_MS = 5250
-cache = MacroCache(success_ttl=SUCCESS_TTL, failure_ttl=FAILURE_TTL)
-latest_cache = MacroCache(success_ttl=LATEST_TTL, failure_ttl=FAILURE_TTL)
-_request_lock = Lock()
-_next_request = 0.0
-REQUEST_GATE = "index:media:gdelt:request"
+COLLECT_INTERVAL = 300
+COLLECT_LOCK = "moneymanager:gdelt-rss"
 GDELT_QUERIES = {
     "US": '("Federal Reserve" OR "S&P 500" OR "Nasdaq 100" OR "Nasdaq Composite" OR "US inflation")',
     "CN": '("China economy" OR "People\'s Bank of China" OR "Shanghai Composite" OR "Shenzhen Component")',
@@ -83,7 +76,7 @@ def _seen_at(value):
     return None
 
 
-def _articles(rows):
+def _articles(rows, limit=None):
     if not isinstance(rows, list):
         raise ValueError("unexpected GDELT article list")
     candidates = []
@@ -99,9 +92,7 @@ def _articles(rows):
         mobile = _article_link(row.get("url_mobile"))
         url_keys = {key, mobile[1]} if mobile else {key}
         # Match syndicated titles across outlets, without merging different headlines about one event.
-        headline = unicodedata.normalize("NFKC", title)
-        creditless = TITLE_CREDIT.sub("", headline)
-        title_key = re.sub(r"[^\w]+", "", creditless.casefold())
+        title_key = _title_key(title)
         wire = host in {"reuters.com", "apnews.com", "afp.com"}
         candidates.append((wire, title_key, url_keys, {
             "title": title[:400], "url": url, "source": host,
@@ -118,56 +109,12 @@ def _articles(rows):
             seen_titles.add(title)
         if not duplicate:
             unique.append(article)
-    return sorted(unique, key=lambda item: item["seen_at"] or "", reverse=True)[:12]
+    return sorted(unique, key=lambda item: item["seen_at"] or "", reverse=True)[:limit]
 
 
-def _reserve_request(redis):
-    """Enforce GDELT's five-second gap across markets and processes."""
-    if redis is not None:
-        if redis.set(REQUEST_GATE, "1", nx=True, px=MIN_REQUEST_INTERVAL_MS):
-            return
-        remaining = redis.pttl(REQUEST_GATE)
-        if remaining > MIN_REQUEST_INTERVAL_MS:
-            raise RuntimeError("GDELT rate limit cooling down")
-        if remaining > 0:
-            sleep(remaining / 1000)
-        if not redis.set(REQUEST_GATE, "1", nx=True, px=MIN_REQUEST_INTERVAL_MS):
-            raise RuntimeError("GDELT request window is busy")
-        return
-
-    global _next_request
-    with _request_lock:
-        now = monotonic()
-        delay = max(0, _next_request - now)
-        if delay > MIN_REQUEST_INTERVAL_MS / 1000:
-            raise RuntimeError("GDELT request window is busy")
-        _next_request = now + delay + MIN_REQUEST_INTERVAL_MS / 1000
-    if delay:
-        sleep(delay)
-
-
-def _fetch(market, redis=None):
-    global _next_request
-    _reserve_request(redis)
-    response = requests.get(
-        GDELT_URL,
-        params={
-            "query": GDELT_QUERIES[market], "mode": "artlist", "format": "json",
-            "timespan": "7d", "sort": "HybridRel", "maxrecords": 50,
-        },
-        timeout=(3, 5),
-    )
-    if response.status_code == 429:
-        if redis is not None:
-            redis.set(REQUEST_GATE, "1", ex=FAILURE_TTL)
-        else:
-            with _request_lock:
-                _next_request = monotonic() + FAILURE_TTL
-        logger.warning("GDELT DOC API returned HTTP 429")
-    response.raise_for_status()
-    payload = response.json()
-    items = _articles(payload["articles"])
-    return {"status": "ok", "items": items, "unavailable_sources": []}
+def _title_key(title):
+    normalized = unicodedata.normalize("NFKC", title)
+    return re.sub(r"[^\w]+", "", TITLE_CREDIT.sub("", normalized).casefold())
 
 
 def _latest_feed():
@@ -190,48 +137,124 @@ def _latest_feed():
             rf"\b{re.escape(term)}\b" if term.isascii() else re.escape(term) for term in terms
         ), re.I)
         markets[market] = _articles([row for row in rows if pattern.search(row["title"])])
-    return {"status": "ok", "items": markets, "unavailable_sources": []}
+    return markets
 
 
-def _unavailable():
-    return {"status": "unavailable", "items": [], "unavailable_sources": ["GDELT"]}
+def init_media_news_schema(db):
+    with db.conn.cursor() as cursor:
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS gdelt_rss_articles (
+                market VARCHAR(8) NOT NULL,
+                url_key BINARY(32) NOT NULL,
+                title_key BINARY(32) NOT NULL,
+                seen_at DATETIME(6) NOT NULL,
+                payload JSON NOT NULL,
+                PRIMARY KEY (market, url_key),
+                UNIQUE KEY uq_gdelt_market_title (market, title_key),
+                KEY idx_gdelt_seen (seen_at),
+                KEY idx_gdelt_market_seen (market, seen_at)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        """)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS gdelt_rss_collection (
+                id TINYINT NOT NULL PRIMARY KEY,
+                last_attempt DATETIME(6) NOT NULL,
+                last_success DATETIME(6) NULL
+            ) ENGINE=InnoDB
+        """)
 
 
-def _shared_news(redis, name, load, success_ttl=SUCCESS_TTL):
-    return shared_feed(
-        redis, f"index:media:gdelt:v1:{name}", lambda: _cached_news(name, load), _unavailable,
-        success_ttl=success_ttl, failure_ttl=FAILURE_TTL,
-    )
+def _archive_rows(markets, observed):
+    cutoff = observed - timedelta(days=7)
+    for market, articles in markets.items():
+        for article in articles:
+            _, url = _article_link(article["url"])
+            url_key = sha256(json.dumps(url, ensure_ascii=False).encode()).digest()
+            title = _title_key(article["title"])
+            title_key = sha256(title.encode()).digest() if title else url_key
+            stamp = article["seen_at"]
+            seen_at = datetime.fromisoformat(stamp) if stamp else observed
+            if seen_at.tzinfo is None:
+                seen_at = seen_at.replace(tzinfo=timezone.utc)
+            if seen_at < cutoff:
+                continue
+            seen_at = min(seen_at, observed)
+            yield market, url_key, title_key, seen_at.replace(tzinfo=None), json.dumps(article, ensure_ascii=False)
 
 
-def _cached_news(name, load):
+def collect_media_news():
+    db = MarketDatabase(mysql_config_from_env())
     try:
-        active_cache = latest_cache if name == "latest" else cache
-        return active_cache.get(name, load)
-    except (KeyError, RuntimeError, TypeError, ValueError, requests.RequestException, ElementTree.ParseError, RedisError):
-        logger.warning("Index media news unavailable: GDELT %s", name)
-        return _unavailable()
+        with db.conn.cursor() as cursor:
+            cursor.execute("SELECT GET_LOCK(%s, 0)", (COLLECT_LOCK,))
+            if cursor.fetchone()[0] != 1:
+                return False
+            cursor.execute("""
+                SELECT 1 FROM gdelt_rss_collection
+                WHERE id=1 AND TIMESTAMPDIFF(SECOND, '1970-01-01', last_attempt) DIV %s
+                    = UNIX_TIMESTAMP() DIV %s
+            """, (COLLECT_INTERVAL, COLLECT_INTERVAL))
+            if cursor.fetchone():
+                return False
+            cursor.execute("""
+                INSERT INTO gdelt_rss_collection (id, last_attempt) VALUES (1, UTC_TIMESTAMP(6))
+                ON DUPLICATE KEY UPDATE last_attempt=UTC_TIMESTAMP(6)
+            """)
+            cursor.execute("DELETE FROM gdelt_rss_articles WHERE seen_at < UTC_TIMESTAMP(6) - INTERVAL 7 DAY")
+            markets = _latest_feed()
+            rows = list(_archive_rows(markets, datetime.now(timezone.utc)))
+            db.conn.begin()
+            try:
+                if rows:
+                    cursor.executemany("""
+                        INSERT INTO gdelt_rss_articles (market, url_key, title_key, seen_at, payload)
+                        VALUES (%s,%s,%s,%s,%s) ON DUPLICATE KEY UPDATE url_key=gdelt_rss_articles.url_key
+                    """, rows)
+                cursor.execute("UPDATE gdelt_rss_collection SET last_success=UTC_TIMESTAMP(6) WHERE id=1")
+                db.conn.commit()
+            except Exception:
+                db.conn.rollback()
+                raise
+            logger.info("GDELT RSS collected: matched=%d", len(rows))
+            return True
+    finally:
+        db.close()
+
+
+def run_media_collector(stop):
+    while not stop.is_set():
+        try:
+            collect_media_news()
+        except Exception:
+            logger.exception("GDELT RSS collection failed")
+        stop.wait(max(1, COLLECT_INTERVAL - time() % COLLECT_INTERVAL))
 
 
 def market_media_news(market):
     if market not in GDELT_QUERIES:
         return {"status": "unconfigured", "items": [], "unavailable_sources": []}
-    redis = news_redis()
-
-    def load_doc():
-        return _fetch(market, redis)
-
-    if redis is None:
-        result = _cached_news(market, load_doc)
-    else:
-        result = _shared_news(redis, market, load_doc)
-    if result["status"] == "ok":
-        return result
-
-    latest = (
-        _shared_news(redis, "latest", _latest_feed, success_ttl=LATEST_TTL)
-        if redis is not None else _cached_news("latest", _latest_feed)
-    )
-    if latest["status"] == "ok":
-        return {"status": "partial", "items": latest["items"][market], "unavailable_sources": ["GDELT 新闻搜索"]}
-    return result
+    try:
+        db = MarketDatabase(mysql_config_from_env())
+        try:
+            with db.conn.cursor() as cursor:
+                cursor.execute("""
+                    SELECT last_success, last_success < UTC_TIMESTAMP(6) - INTERVAL 10 MINUTE
+                    FROM gdelt_rss_collection WHERE id=1
+                """)
+                state = cursor.fetchone()
+                if state and state[0] is not None:
+                    last_success, stale = state
+                    cursor.execute("""
+                        SELECT payload FROM gdelt_rss_articles WHERE market=%s
+                          AND seen_at >= UTC_TIMESTAMP(6) - INTERVAL 7 DAY
+                        ORDER BY seen_at DESC, url_key DESC LIMIT 12
+                    """, (market,))
+                    return {
+                        "status": "stale" if stale else "ok", "items": [json.loads(row[0]) for row in cursor.fetchall()],
+                        "unavailable_sources": [], "last_success_at": last_success.replace(tzinfo=timezone.utc).isoformat(),
+                    }
+        finally:
+            db.close()
+    except (MySQLError, ValueError):
+        logger.exception("Could not read the GDELT RSS archive")
+    return {"status": "unavailable", "items": [], "unavailable_sources": ["GDELT RSS"]}

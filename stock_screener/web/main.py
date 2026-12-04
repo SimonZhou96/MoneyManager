@@ -47,7 +47,7 @@ from .market_intel import router as market_intel_router
 from .indices import router as indices_router
 from .indices import market_news_router
 from .index_macro_news import market_news
-from .index_media_news import market_media_news
+from .index_media_news import init_media_news_schema, market_media_news, run_media_collector
 from .report_history import recent_report_context
 from report_store import MySqlReportRepository
 from .macro import router as macro_router
@@ -600,6 +600,7 @@ def startup() -> None:
         db.init_industry_topology_schema()
         db.init_market_intel_schema()
         db.init_stock_terminal_schema()
+        init_media_news_schema(db)
         # 初始化核心 schema（股票池/kline 表 + 规则元数据/规则链表）
         db.init_schema("1d")
         username = os.getenv("WEB_BOOTSTRAP_USERNAME", "").strip()
@@ -608,6 +609,14 @@ def startup() -> None:
             db.upsert_web_user(username=username, password=password, role="admin", is_active=True)
     finally:
         db.close()
+    app.state.media_collector_stop = threading.Event()
+    threading.Thread(target=run_media_collector, args=(app.state.media_collector_stop,),
+                     name="gdelt-rss-collector", daemon=True).start()
+
+
+@app.on_event("shutdown")
+def stop_media_collector() -> None:
+    app.state.media_collector_stop.set()
 
 
 @app.get("/healthz")

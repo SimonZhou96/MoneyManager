@@ -41,6 +41,18 @@ type IndexOutlookContent = {
   base_date: string
   base_close: number
   sessions: string[]
+  daily_forecasts?: { date: string; open: number; close: number; direction: '涨' | '跌' | '持平' }[]
+  calibration?: {
+    selected_method: string
+    window_count: number
+    session_count: number
+    from_date: string
+    through_date: string
+    selection_rule?: 'balanced_accuracy' | 'insufficient_directions'
+    candidates: Record<string, { label: string; eligible: boolean; mae_pct: number; open_mae: number; close_mae: number;
+      open_rmse: number; close_rmse: number; direction_hits: number; direction_accuracy_pct: number;
+      balanced_accuracy_pct?: number | null; direction_by_class?: Record<'up' | 'down' | 'flat', DirectionRecall> }>
+  } | null
   reference_close: number
   upper_level: number
   lower_level: number
@@ -57,11 +69,29 @@ type IndexOutlookContent = {
   atr_pct: number
   calendar_note?: string
 }
+type DirectionRecall = { hits: number; count: number; accuracy_pct: number | null }
+type NewsTrialScore = {
+  direction_by_class: Record<'up' | 'down' | 'flat', DirectionRecall>
+  balanced_accuracy_pct: number | null
+}
+type IndexNewsTrial = {
+  session: string
+  cutoff_at: string
+  baseline_direction: string
+  adjusted?: { direction: string; reason: string; news_ids: string[] }
+  news: (NewsItem & { id: string; kind: 'official' | 'media' })[]
+  evaluation?: { session_count: number; baseline?: NewsTrialScore; adjusted?: NewsTrialScore }
+}
+
+function directionRecall(result?: DirectionRecall) {
+  return result?.accuracy_pct == null ? '—' : `${result.hits}/${result.count}（${result.accuracy_pct.toFixed(1)}%）`
+}
 
 type PreviousReport = { report_id: string; task_date: string; summary: string; title?: string; match_reasons?: string[] }
 
 export type ReportContent = {
   index_outlook?: IndexOutlookContent
+  index_news_trial?: IndexNewsTrial
   explanation?: string
   ai_note?: string
   news?: NewsItem[]
@@ -121,11 +151,12 @@ function TextList({ title, items }: { title: string; items?: string[] }) {
   return <div className="report-content-group"><h4>{title}</h4><ul>{items.map((item, index) => <li key={`${item}-${index}`}>{item}</li>)}</ul></div>
 }
 
-function IndexReportNews({ title, items, unavailable, partial = false }: {
-  title: string; items?: NewsItem[]; unavailable?: string[]; partial?: boolean
+function IndexReportNews({ title, items, unavailable, partial = false, stale = false }: {
+  title: string; items?: NewsItem[]; unavailable?: string[]; partial?: boolean; stale?: boolean
 }) {
   return <section className="report-content-section">
     <h3>{title}</h3>
+    {stale && <p>生成报告时采集有延迟，下方是当时已保存的报道。</p>}
     {partial ? <p>GDELT 新闻搜索暂不可用，分析时只查到了其最近 15 分钟的收录窗口。</p>
       : !!unavailable?.length && <p>暂不可读：{unavailable.join('、')}</p>}
     {items?.length ? <ul>{items.map(item => <li key={item.url}>
@@ -147,32 +178,113 @@ function PreviousReports({ reports }: { reports?: PreviousReport[] }) {
   </section>
 }
 
+function IndexNewsComparison({ trial }: { trial: IndexNewsTrial }) {
+  const score = trial.evaluation
+  const balanced = (result?: NewsTrialScore) =>
+    result?.balanced_accuracy_pct == null ? '—' : `${result.balanced_accuracy_pct.toFixed(1)}%`
+  return <section className="report-content-section">
+    <h3>下一交易日方向对照</h3>
+    <p>{trial.session} · 日内收盘相对开盘 · 点位由行情模型计算</p>
+    <div className="table-wrap"><table aria-label="下一交易日方向对照">
+      <thead><tr><th scope="col">仅行情</th><th scope="col">行情加当天新闻</th></tr></thead>
+      <tbody><tr><td>{trial.baseline_direction}</td><td>{trial.adjusted?.direction || '暂无判断'}</td></tr></tbody>
+    </table></div>
+    {trial.adjusted && <p>{trial.adjusted.reason}</p>}
+    <details>
+      <summary>查看当天新闻快照</summary>
+      <p>截至 {reportTime(trial.cutoff_at)}，按纽约当日筛选。</p>
+      {trial.news.length ? <ul>{trial.news.map(item => <li key={item.id}>
+        {item.kind === 'official' ? '官方 · ' : '媒体 · '}
+        <a href={/^https?:\/\//i.test(item.url) ? item.url : undefined} target="_blank" rel="noopener noreferrer">{item.title}</a>
+        {' · '}{item.source}
+        {item.published_at && ' · ' + (item.published_at.length === 10 ? item.published_at : reportTime(item.published_at))}
+        {item.seen_at && ' · GDELT 收录于 ' + (item.seen_at.length === 10 ? item.seen_at : reportTime(item.seen_at))}
+        {trial.adjusted?.news_ids.includes(item.id) && ' · 判断已引用'}
+      </li>)}</ul> : <p>当天暂无符合时间条件的消息。</p>}
+    </details>
+    <h4>截至生成时的已收盘对照</h4>
+    {score?.session_count ? <>
+      <p>{score.session_count} 个交易日，每日只计最早发出的有效对照。</p>
+      <div className="table-wrap"><table aria-label="新闻方向平衡准确率">
+        <thead><tr><th scope="col">指标</th><th scope="col">仅行情</th><th scope="col">行情加当天新闻</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">上涨命中</th><td>{directionRecall(score.baseline?.direction_by_class.up)}</td><td>{directionRecall(score.adjusted?.direction_by_class.up)}</td></tr>
+          <tr><th scope="row">下跌命中</th><td>{directionRecall(score.baseline?.direction_by_class.down)}</td><td>{directionRecall(score.adjusted?.direction_by_class.down)}</td></tr>
+          <tr><th scope="row">平衡准确率</th><td>{balanced(score.baseline)}</td><td>{balanced(score.adjusted)}</td></tr>
+        </tbody>
+      </table></div>
+    </> : <p>{score ? '暂无已收盘的有效对照。' : '暂时无法读取历史对照。'}</p>}
+  </section>
+}
+
 function IndexOutlookReport({ content, outlook }: { content: ReportContent; outlook: IndexOutlookContent }) {
   const points = (value: number) => value.toLocaleString('zh-CN', { maximumFractionDigits: 2 }) + ' 点'
+  const days = outlook.daily_forecasts
+  const backtest = outlook.calibration
   const figures = [
-    ['方向判断', outlook.direction], ['第 5 日参考收盘', points(outlook.reference_close)],
+    ['整体方向', outlook.direction],
+    ...(days?.length ? [] : [['第 5 日参考收盘', points(outlook.reference_close)]]),
     ['盘中上行参考位', points(outlook.upper_level)], ['盘中下行参考位', points(outlook.lower_level)],
   ]
   return <div className="report-structured">
     <section className="report-content-section">
       <h3>未来 5 个交易日展望</h3>
       <p>基准收盘 {outlook.base_date} · {points(outlook.base_close)}</p>
-      <p>覆盖交易日 {outlook.sessions.join('、')}</p>
+      {days?.length ? <>
+        <div className="table-wrap">
+          <table aria-label="未来 5 个交易日预计点位">
+            <thead><tr><th scope="col">交易日</th><th scope="col">预计开盘</th><th scope="col">预计收盘</th><th scope="col">日内涨跌</th></tr></thead>
+            <tbody>{days.map(day => <tr key={day.date}>
+              <td>{day.date}</td><td>{points(day.open)}</td><td>{points(day.close)}</td><td>{day.direction}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+        <p>日内涨跌按当天预计收盘和预计开盘比较。</p>
+      </> : <p>覆盖交易日 {outlook.sessions.join('、')}</p>}
       {outlook.calendar_note && <p>{outlook.calendar_note}</p>}
       <dl className="report-facts">{figures.map(([label, value]) =>
         <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
     </section>
+    {content.index_news_trial && <IndexNewsComparison trial={content.index_news_trial} />}
     <section className="report-content-section">
       <h3>判断依据</h3>
-      <p>20 日均线 {points(outlook.ma20)} · 60 日均线 {points(outlook.ma60)} · 近 5 日涨跌 {outlook.move5_pct}% · ATR(14) 占收盘价 {outlook.atr_pct}%</p>
-      <p>{outlook.method} · 使用 {outlook.sample_count} 个历史窗口，匹配 {outlook.matching_count} 个，历史数据始于 {outlook.history_start}。{outlook.history_source && '行情来源为 ' + outlook.history_source + '。'}</p>
-      <p>这批历史窗口第 5 日收盘上涨占 {outlook.historical_up_share}%，下跌占 {outlook.historical_down_share}%。参考收盘取中位数，盘中高点取第 80 百分位，低点取第 20 百分位。点位是历史情景估计。</p>
       {content.explanation && <p style={{ whiteSpace: 'pre-wrap' }}>{content.explanation}</p>}
       {content.ai_note && <p>{content.ai_note}</p>}
+      <details>
+        <summary>查看计算依据</summary>
+        <p>20 日均线 {points(outlook.ma20)} · 60 日均线 {points(outlook.ma60)} · 近 5 日涨跌 {outlook.move5_pct}% · ATR(14) 占收盘价 {outlook.atr_pct}%</p>
+        <p>{outlook.method} · 使用 {outlook.sample_count} 个历史窗口，匹配 {outlook.matching_count} 个，历史数据始于 {outlook.history_start}。{outlook.history_source && '行情来源为 ' + outlook.history_source + '。'}</p>
+        <p>这批历史窗口第 5 日收盘上涨占 {outlook.historical_up_share}%，下跌占 {outlook.historical_down_share}%。预计点位参考历史中位数。盘中上行参考位取历史高点的第 80 百分位，下行参考位取历史低点的第 20 百分位。</p>
+      </details>
     </section>
+    {backtest && <section className="report-content-section">
+      <h3>回测与方法选择</h3>
+      <p>本次采用{backtest.candidates[backtest.selected_method].label}。{backtest.selection_rule === 'balanced_accuracy'
+        ? '先比较平衡准确率（上涨命中率和下跌命中率的平均值），同分时选点位误差更小的方法。'
+        : backtest.selection_rule === 'insufficient_directions'
+          ? '回测没有同时覆盖上涨日和下跌日，本次沿用近期走势基准。'
+          : '方向命中需达到近期走势基准，再按开收盘点位误差选方法。'}</p>
+      <p>{backtest.from_date} 至 {backtest.through_date} · {backtest.window_count} 个五日窗口 · {backtest.session_count} 个交易日</p>
+      <div className="table-wrap">
+        <table aria-label="各方法滚动回测结果">
+          <thead><tr><th scope="col">方法</th><th scope="col">平均点位误差</th><th scope="col">开盘 MAE</th><th scope="col">收盘 MAE</th><th scope="col">日内方向命中</th>
+            {backtest.selection_rule && <><th scope="col">上涨命中</th><th scope="col">下跌命中</th><th scope="col">平衡准确率</th></>}
+          </tr></thead>
+          <tbody>{Object.entries(backtest.candidates).map(([key, result]) => <tr key={key}>
+            <td>{result.label}{key === backtest.selected_method ? '（本次采用）' : !result.eligible ? '（未达到选用条件）' : ''}</td>
+            <td>{result.mae_pct}%</td><td>{points(result.open_mae)}</td><td>{points(result.close_mae)}</td>
+            <td>{result.direction_hits}/{backtest.session_count}（{result.direction_accuracy_pct}%）</td>
+            {backtest.selection_rule && <><td>{directionRecall(result.direction_by_class?.up)}</td>
+              <td>{directionRecall(result.direction_by_class?.down)}</td>
+              <td>{result.balanced_accuracy_pct == null ? '—' : `${result.balanced_accuracy_pct.toFixed(1)}%`}</td></>}
+          </tr>)}</tbody>
+        </table>
+      </div>
+      <p>这些成绩用于本次选方法。已发布预测的表现要与对应日期的实际行情核对。</p>
+    </section>}
     <IndexReportNews title="分析时的官方宏观消息" items={content.news} unavailable={content.unavailable_sources} />
     {content.media_news && <IndexReportNews title="分析时的媒体报道" items={content.media_news.items}
-      unavailable={content.media_news.unavailable_sources} partial={content.media_news.status === 'partial'} />}
+      unavailable={content.media_news.unavailable_sources} partial={content.media_news.status === 'partial'} stale={content.media_news.status === 'stale'} />}
     <PreviousReports reports={content.previous_reports} />
   </div>
 }
@@ -216,7 +328,7 @@ function ReportContentView({ content }: { content?: ReportContent }) {
       <IndexReportNews title="分析时的官方宏观消息" items={context.official_news.items}
         unavailable={context.official_news.unavailable_sources} />
       <IndexReportNews title="分析时的媒体报道" items={context.media_news.items}
-        unavailable={context.media_news.unavailable_sources} partial={context.media_news.status === 'partial'} />
+        unavailable={context.media_news.unavailable_sources} partial={context.media_news.status === 'partial'} stale={context.media_news.status === 'stale'} />
       <PreviousReports reports={context.previous_reports} />
     </>}
     {content.disclaimer && <p className="report-content-disclaimer">{content.disclaimer}</p>}

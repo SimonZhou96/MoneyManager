@@ -159,6 +159,21 @@ class MySqlReportRepository:
                 if tokens else _row_to_report(row) for row in cursor.fetchall()
             ]
 
+    def index_news_trials(self, user_id, symbol, version, method_version):
+        with self.database.conn.cursor() as cursor:
+            cursor.execute("""
+                SELECT JSON_EXTRACT(r.content_json, '$.index_news_trial'), r.generated_at
+                FROM index_outlook_jobs j
+                JOIN screening_reports r ON r.report_id=j.report_id COLLATE utf8mb4_0900_ai_ci
+                WHERE j.user_id=%s AND j.symbol=%s AND j.status='succeeded'
+                  AND JSON_UNQUOTE(JSON_EXTRACT(r.content_json, '$.index_news_trial.version'))=%s
+                  AND JSON_UNQUOTE(JSON_EXTRACT(r.content_json, '$.index_outlook.method_version'))=%s
+                  AND JSON_UNQUOTE(JSON_EXTRACT(r.content_json, '$.index_news_trial.adjusted.direction'))
+                      IN ('涨','跌','持平')
+                ORDER BY r.generated_at, r.report_id
+            """, (user_id, symbol, version, method_version))
+            return [(json.loads(trial), stamp.replace(tzinfo=timezone.utc)) for trial, stamp in cursor.fetchall()]
+
     def search(self, q: str = "", page: int = 1, page_size: int = 20, *, user_id=None, task_type=None, generated_date=None) -> dict:
         if page < 1 or not 1 <= page_size <= 100 or page * page_size > 10000:
             raise BusinessError("INVALID_REPORT_PAGINATION", "报告分页参数超出范围")

@@ -75,6 +75,8 @@ class SimilarReportTests(TestCase):
         older["content"]["index_outlook"].update(move5_pct=0, atr_pct=2)
         for report in same_day:
             report["content"]["index_outlook"].update(move5_pct=-8, atr_pct=7)
+        daily = [{"date": "2026-12-07", "open": 101, "close": 102, "direction": "涨"}]
+        same_day[0]["content"]["index_outlook"]["daily_forecasts"] = daily
         repository.recent_for_instrument.return_value = [*same_day, older]
         references = recent_report_context(
             repository, "index_outlook", "owner", "US", "^NDX", "2026-12-04",
@@ -84,6 +86,8 @@ class SimilarReportTests(TestCase):
             "latest-0", "latest-1", "latest-2", "latest-3", "matches-kline",
         ])
         self.assertIn("近期涨跌和波动接近", references[-1]["match_reasons"])
+        self.assertEqual(references[0]["forecast"]["daily_forecasts"], daily)
+        self.assertNotIn("daily_forecasts", references[-1]["forecast"])
         repository.recent_for_instrument.assert_called_once_with(
             "index_outlook", "owner", "US", "^NDX", None, limit=5,
         )

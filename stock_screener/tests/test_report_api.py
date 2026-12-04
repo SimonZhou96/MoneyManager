@@ -17,12 +17,14 @@ class ReportApiTests(unittest.TestCase):
             'total': 1, 'page': 1, 'page_size': 20,
         }
         self.store.get.return_value = {
-            'report_id': 'market-one', 'content': {'schema_version': 1, 'markets': []},
+            'report_id': 'market-one', 'content': {'schema_version': 1, 'markets': [],
+                'index_news_trial': {'session': '2026-12-07', 'baseline_direction': '涨',
+                                     'adjusted': {'direction': '跌'}}},
         }
         self.overrides = dict(app.dependency_overrides)
         app.dependency_overrides[reports.report_repository] = lambda: self.store
         app.dependency_overrides[get_db] = lambda: MagicMock()
-        app.dependency_overrides[require_user] = lambda: CurrentUser(id=7, username='test', role='admin')
+        app.dependency_overrides[require_user] = lambda: CurrentUser(user_id='test-user', username='test', role='admin')
         self.http = TestClient(app)
 
     def tearDown(self):
@@ -33,11 +35,14 @@ class ReportApiTests(unittest.TestCase):
     def test_search_keeps_pagination_api_and_passes_search_to_repository(self):
         response = self.http.get('/api/reports?q=腾讯&page=2&page_size=10').json()
         self.assertEqual(response['reports'][0]['report_id'], 'market-one')
-        self.store.search.assert_called_once_with('腾讯', 2, 10)
+        self.store.search.assert_called_once_with('腾讯', 2, 10, user_id='test-user', task_type=None,
+                                                  generated_date=None)
 
     def test_detail_returns_structured_content(self):
         response = self.http.get('/api/reports/market-one').json()
         self.assertEqual(response['content']['schema_version'], 1)
+        self.assertEqual(response['content']['index_news_trial']['adjusted']['direction'], '跌')
+        self.store.get.assert_called_once_with('market-one', user_id='test-user')
         self.assertNotIn('content_markdown', response)
 
     def test_store_failure_is_not_reported_as_empty_results(self):

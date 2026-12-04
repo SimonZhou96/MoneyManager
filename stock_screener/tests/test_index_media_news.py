@@ -1,11 +1,11 @@
 import json
+from datetime import datetime, timezone
 import unittest
 from contextlib import nullcontext
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-import requests
 
 from potential_analysis.macro_timeseries import MacroCache
 from web import index_media_news as media
@@ -30,42 +30,46 @@ class IndexMediaNewsTest(unittest.TestCase):
         self.assertEqual(articles[0]["seen_at"], "2026-12-04T08:00:00+00:00")
         self.assertIsNone(articles[0]["published_at"])
 
-    def test_doc_limit_uses_one_global_rss_snapshot_across_markets(self):
+    def test_one_rss_read_routes_stories_to_markets_and_keeps_all_matches(self):
         xml = b"""<rss><channel>
             <item><title>Nikkei 225 falls</title><link>https://example.com/jp</link></item>
             <item><title>Federal Reserve holds rates</title><link>https://example.com/us</link></item>
         </channel></rss>"""
-        doc = Mock(status_code=429)
-        doc.raise_for_status.side_effect = requests.HTTPError(response=doc)
-        rss = Mock()
-        rss.__enter__ = Mock(return_value=rss)
-        rss.__exit__ = Mock(return_value=False)
+        rss = MagicMock()
+        rss.__enter__.return_value = rss
         rss.iter_content.return_value = [xml]
-        with (
-            patch.object(media, "news_redis", return_value=None),
-            patch.object(media, "cache", MacroCache()),
-            patch.object(media, "latest_cache", MacroCache()),
-            patch.object(media, "_next_request", 0.0),
-            patch.object(media.requests, "get", side_effect=[doc, rss]) as get,
-        ):
-            japan = media.market_media_news("JP")
-            usa = media.market_media_news("US")
-        self.assertEqual(japan["status"], "partial")
-        self.assertEqual([row["url"] for row in japan["items"]], ["https://example.com/jp"])
-        self.assertEqual([row["url"] for row in usa["items"]], ["https://example.com/us"])
-        self.assertEqual([call.args[0] for call in get.call_args_list], [media.GDELT_URL, media.GDELT_LATEST_RSS])
+        with patch.object(media.requests, "get", return_value=rss) as get:
+            markets = media._latest_feed()
+        self.assertEqual([row["url"] for row in markets["JP"]], ["https://example.com/jp"])
+        self.assertEqual([row["url"] for row in markets["US"]], ["https://example.com/us"])
+        self.assertEqual(markets["EU"], [])
+        get.assert_called_once_with(media.GDELT_LATEST_RSS, stream=True, timeout=(3, 5))
 
-    def test_doc_queries_market_once_and_returns_publisher_url(self):
-        response = Mock(status_code=200)
-        response.json.return_value = {"articles": [{"title": "Stocks move after ECB decision",
-                                                    "url": "https://example.com/euro", "seendate": "20261204T080000Z"}]}
-        with patch.object(media, "_reserve_request"), patch.object(media.requests, "get", return_value=response) as get:
-            result = media._fetch("EU")
-        self.assertEqual(result["status"], "ok")
-        self.assertEqual(result["items"][0]["url"], "https://example.com/euro")
-        get.assert_called_once()
-        self.assertIn("European Central Bank", get.call_args.kwargs["params"]["query"])
-        self.assertEqual(get.call_args.kwargs["params"]["timespan"], "7d")
+    def test_archive_keys_match_reposts_and_tracking_urls_across_polls(self):
+        now = datetime(2026, 12, 4, 8, tzinfo=timezone.utc)
+        def rows(url, title, stamp):
+            articles = media._articles([{"url": url, "title": title, "seendate": stamp}])
+            return list(media._archive_rows({"US": articles}, now))
+
+        first = rows("https://example.com/fed?utm_source=rss", "Fed holds rates", "20261204T080000Z")[0]
+        same_url = rows("https://example.com/fed?utm_source=mail", "Fed update", None)[0]
+        repost = rows("https://other.example/fed", "Fed holds rates — Reuters", "2026-12-04")[0]
+        self.assertEqual(first[1], same_url[1])
+        self.assertEqual(first[2], repost[2])
+        self.assertEqual(rows("https://example.com/old", "Fed archive", "20261126T080000Z"), [])
+
+    def test_market_read_uses_mysql_even_when_the_last_rss_collection_is_stale(self):
+        database = Mock()
+        cursor = Mock()
+        database.conn.cursor.return_value = nullcontext(cursor)
+        cursor.fetchone.return_value = (datetime(2026, 12, 4, 8), True)
+        cursor.fetchall.return_value = [(json.dumps({"url": "https://example.com/us"}),)]
+        with patch.object(media, "MarketDatabase", return_value=database), patch.object(media.requests, "get") as get:
+            feed = media.market_media_news("US")
+        self.assertEqual(feed["status"], "stale")
+        self.assertEqual(feed["items"], [{"url": "https://example.com/us"}])
+        self.assertIn("INTERVAL 7 DAY", cursor.execute.call_args.args[0])
+        get.assert_not_called()
 
     def test_page_keeps_official_and_media_routes_scoped_to_the_selected_market(self):
         app = FastAPI()
@@ -89,28 +93,43 @@ class IndexMediaNewsTest(unittest.TestCase):
     def test_weekly_job_sends_latest_ohlc_with_both_feeds_and_saves_media_snapshot(self):
         bars = [{"date": "2026-12-03", "open": n, "high": n + 1, "low": n, "close": n + 1}
                 for n in range(1, 40)]
-        official = {"items": [{"title": "Official release"}], "unavailable_sources": [], "status": "ok"}
-        reports = {"items": [{"title": "Media coverage", "url": "https://example.com/news"}],
+        official = {"items": [{"title": "Official release", "url": "https://example.com/official",
+                               "published_at": "2026-12-04T14:00:00Z"}], "unavailable_sources": [], "status": "ok"}
+        reports = {"items": [{"title": "Media coverage", "url": "https://example.com/news",
+                              "seen_at": "2026-12-04T15:00:00Z"},
+                             {"title": "Future news", "url": "https://example.com/future",
+                              "seen_at": "2026-12-04T17:00:00Z"}],
                    "unavailable_sources": [], "status": "ok"}
         database = Mock()
         cursor = Mock(rowcount=1)
         database.conn.cursor.return_value = nullcontext(cursor)
         cursor.fetchone.side_effect = [(1, "^NDX"), None]
         provider = Mock(is_available=True, model_name="fixture-model")
-        provider.complete_json.return_value = {"analysis": "分析结果"}
+        provider.complete_json.return_value = {
+            "conclusion": "偏涨，依据有限。", "drivers": "近几日日线走高。",
+            "watch": "留意收盘能否守住支撑。", "review": "",
+            "news_direction": {"direction": "跌", "reason": "两条消息显示压力。", "news_ids": ["official-1", "media-1"]},
+        }
+        sessions = ["2026-12-04", "2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10"]
+        daily = [{"date": session, "open": 39, "close": 40, "direction": "涨"} for session in sessions]
         with (
             patch.object(outlook, "MarketDatabase", return_value=database),
             patch.object(outlook, "mysql_config_from_env"),
+            patch.object(outlook, "datetime", wraps=datetime) as clock,
             patch.object(outlook, "history_cache", MacroCache()),
-            patch.object(outlook, "session_dates", return_value=("2026-12-03", ["2026-12-04"], "XNYS")),
+            patch.object(outlook, "session_dates", return_value=("2026-12-03", sessions, "XNYS")),
             patch.object(indices, "load_bars", return_value=(bars, "fixture")),
-            patch.object(outlook, "estimate", return_value={"direction": "偏强", "reference_close": 40}),
+            patch.object(outlook, "estimate", return_value={
+                "direction": "偏涨", "reference_close": 40, "daily_forecasts": daily,
+            }),
             patch.object(outlook, "market_news", return_value=official),
             patch.object(outlook, "market_media_news", return_value=reports) as media_news,
             patch.object(outlook, "load_account_provider_values", return_value={}),
             patch.object(outlook.LLMProviderFactory, "from_env", return_value=provider),
             patch.object(outlook, "MySqlReportRepository") as repository,
         ):
+            clock.now.side_effect = lambda zone: datetime(2026, 12, 4, 16, tzinfo=timezone.utc).astimezone(zone)
+            repository.return_value.index_news_trials.return_value = []
             repository.return_value.recent_for_instrument.return_value = [{
                 "report_id": "previous", "task_date": "2026-12-03", "summary": "前次观察",
                 "content": {"explanation": "前次结论", "index_outlook": {"direction": "偏弱"}},
@@ -121,14 +140,30 @@ class IndexMediaNewsTest(unittest.TestCase):
             "index_outlook", 1, "US", "^NDX", None, limit=5,
         )
         provider.complete_json.assert_called_once()
+        self.assertIn("<shuorenhua_skill>", provider.complete_json.call_args.kwargs["system_prompt"])
+        self.assertIn("<index_forecast_backtest_skill>", provider.complete_json.call_args.kwargs["system_prompt"])
+        self.assertEqual(provider.complete_json.call_args.kwargs["json_schema"]["required"],
+                         ["conclusion", "drivers", "watch", "review", "news_direction"])
         prompt = json.loads(provider.complete_json.call_args.kwargs["user_prompt"])
         self.assertEqual(prompt["recent_daily_ohlc"], bars[-30:])
         self.assertEqual(prompt["official_news"], official)
         self.assertEqual(prompt["media_news"], reports)
+        self.assertEqual(prompt["estimate"]["daily_forecasts"], daily)
         self.assertEqual(prompt["previous_reports"][0]["report_id"], "previous")
         self.assertEqual(prompt["previous_reports"][0]["task_date"], prompt["estimate"]["base_date"])
         self.assertEqual(prompt["previous_reports"][0]["forecast"]["direction"], "偏弱")
         report = repository.return_value.save.call_args.args[0]
         self.assertEqual(report["content"]["news"], official["items"])
         self.assertEqual(report["content"]["media_news"], reports)
+        self.assertEqual(report["content"]["index_outlook"]["daily_forecasts"], daily)
+        trial = report["content"]["index_news_trial"]
+        self.assertEqual(trial["session"], "2026-12-07")
+        self.assertEqual(trial["baseline_direction"], "涨")
+        self.assertEqual(trial["adjusted"]["direction"], "跌")
+        self.assertEqual(trial["model"], "fixture-model")
+        self.assertEqual(trial["evaluation"], {"session_count": 0})
+        self.assertEqual([item["title"] for item in trial["news"]], ["Official release", "Media coverage"])
+        self.assertEqual(prompt["next_session_news_trial"]["news"], trial["news"])
+        self.assertEqual(report["content"]["explanation"],
+                         "一句话结论\n偏涨，依据有限。\n\n为什么\n近几日日线走高。\n\n接下来观察什么\n留意收盘能否守住支撑。")
         database.conn.commit.assert_called_once()

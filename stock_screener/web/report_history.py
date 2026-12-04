@@ -115,6 +115,9 @@ def _rank_reports(reports, current_topics, features, reference_date, *, related=
             item["forecast"] = {key: outlook.get(key) for key in (
                 "direction", "base_close", "reference_close", "upper_level", "lower_level", "sessions",
             )}
+            if not related and outlook.get("daily_forecasts"):
+                item["forecast"]["daily_forecasts"] = outlook["daily_forecasts"]
+                item["generated_at"] = report.get("generated_at")
         ranked.append((score, report_day, item))
     if not keep_order:
         ranked.sort(key=lambda row: (row[0], row[1]), reverse=True)
