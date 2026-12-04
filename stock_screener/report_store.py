@@ -4,7 +4,8 @@ from __future__ import annotations
 import json
 import math
 import re
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from decimal import Decimal
 from typing import Any
 
@@ -89,19 +90,27 @@ class MySqlReportRepository:
         except Exception as exc:
             raise BusinessError("REPORT_STORE_UNAVAILABLE", "报告写入 MySQL 失败，已保留草稿，可重试入库") from exc
 
-    def get(self, report_id: str) -> dict | None:
+    @staticmethod
+    def _visibility(user_id):
+        return """(task_type <> 'index_outlook' OR EXISTS (
+            SELECT 1 FROM index_outlook_jobs
+            WHERE job_id=screening_reports.task_id AND user_id=%s AND status='succeeded'
+        ))""", [user_id]
+
+    def get(self, report_id: str, *, user_id=None) -> dict | None:
+        visibility, params = self._visibility(user_id)
         try:
             with self.database.conn.cursor() as cursor:
                 cursor.execute(
-                    f"SELECT {', '.join(_REPORT_COLUMNS)} FROM screening_reports WHERE report_id=%s",
-                    (report_id,),
+                    f"SELECT {', '.join(_REPORT_COLUMNS)} FROM screening_reports WHERE report_id=%s AND {visibility}",
+                    (report_id, *params),
                 )
                 row = cursor.fetchone()
         except Exception as exc:
             raise BusinessError("REPORT_STORE_UNAVAILABLE", "报告详情读取暂不可用，请稍后重试") from exc
         return _row_to_report(row) if row else None
 
-    def search(self, q: str = "", page: int = 1, page_size: int = 20) -> dict:
+    def search(self, q: str = "", page: int = 1, page_size: int = 20, *, user_id=None, task_type=None, generated_date=None) -> dict:
         if page < 1 or not 1 <= page_size <= 100 or page * page_size > 10000:
             raise BusinessError("INVALID_REPORT_PAGINATION", "报告分页参数超出范围")
 
@@ -126,6 +135,17 @@ class MySqlReportRepository:
             else:
                 where = exact_clause
                 where_params = list(exact_params)
+
+        visibility, visible_params = self._visibility(user_id)
+        where = f"({where}) AND {visibility}"
+        where_params.extend(visible_params)
+        if task_type:
+            where += " AND task_type=%s"
+            where_params.append(task_type)
+        if generated_date:
+            start = datetime.combine(generated_date, datetime.min.time(), tzinfo=ZoneInfo("Asia/Shanghai"))
+            where += " AND generated_at >= %s AND generated_at < %s"
+            where_params.extend((_mysql_datetime(start), _mysql_datetime(start + timedelta(days=1))))
 
         offset = (page - 1) * page_size
         sql = f"""SELECT report_id, task_id, task_type, title, summary, markets_json, codes_json,

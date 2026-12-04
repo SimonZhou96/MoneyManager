@@ -35,7 +35,33 @@ export type ReportMarket = {
   hot_sectors?: string[]
   stocks: ReportStock[]
 }
+type IndexOutlookContent = {
+  direction: string
+  base_date: string
+  base_close: number
+  sessions: string[]
+  reference_close: number
+  upper_level: number
+  lower_level: number
+  sample_count: number
+  matching_count: number
+  method: string
+  history_start: string
+  historical_up_share: number
+  historical_down_share: number
+  ma20: number
+  ma60: number
+  move5_pct: number
+  atr_pct: number
+  calendar_note?: string
+}
+
 export type ReportContent = {
+  index_outlook?: IndexOutlookContent
+  explanation?: string
+  ai_note?: string
+  news?: { title: string; url: string; source: string; published_at: string | null }[]
+  unavailable_sources?: string[]
   schema_version: number
   overview: { task_id: string; task_type: string; task_date: string; timeframe: string; passed_count: number }
   markets: ReportMarket[]
@@ -62,9 +88,9 @@ export type ReportDocument = {
 export type ReportList = { reports: ReportDocument[]; total: number; page: number; page_size: number }
 
 const TASK_TYPES: Record<string, string> = {
-  market: '全市场筛选', single_stock: '个股筛选', custom_list: '自定义名单', scheduled: '定时筛选',
+  market: '全市场筛选', single_stock: '个股筛选', custom_list: '自定义名单', scheduled: '定时筛选', index_outlook: '指数分析',
 }
-const MARKETS: Record<string, string> = { HK: '港股', US: '美股', A: 'A股' }
+const MARKETS: Record<string, string> = { HK: '港股', US: '美股', A: 'A股', CN: '中国内地', JP: '日本', KR: '韩国', EU: '欧洲', GB: '英国' }
 
 function ReportHighlight({ text = '', parts }: { text?: string; parts?: { text: string; matched: boolean }[] }) {
   if (!parts?.length) return <>{text}</>
@@ -83,8 +109,43 @@ function TextList({ title, items }: { title: string; items?: string[] }) {
   return <div className="report-content-group"><h4>{title}</h4><ul>{items.map((item, index) => <li key={`${item}-${index}`}>{item}</li>)}</ul></div>
 }
 
+function IndexOutlookReport({ content, outlook }: { content: ReportContent; outlook: IndexOutlookContent }) {
+  const points = (value: number) => value.toLocaleString('zh-CN', { maximumFractionDigits: 2 }) + ' 点'
+  const figures = [
+    ['方向判断', outlook.direction], ['第 5 日参考收盘', points(outlook.reference_close)],
+    ['盘中上行参考位', points(outlook.upper_level)], ['盘中下行参考位', points(outlook.lower_level)],
+  ]
+  return <div className="report-structured">
+    <section className="report-content-section">
+      <h3>未来 5 个交易日展望</h3>
+      <p>基准收盘 {outlook.base_date} · {points(outlook.base_close)}</p>
+      <p>覆盖交易日 {outlook.sessions.join('、')}</p>
+      {outlook.calendar_note && <p>{outlook.calendar_note}</p>}
+      <dl className="report-facts">{figures.map(([label, value]) =>
+        <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+    </section>
+    <section className="report-content-section">
+      <h3>判断依据</h3>
+      <p>20 日均线 {points(outlook.ma20)} · 60 日均线 {points(outlook.ma60)} · 近 5 日涨跌 {outlook.move5_pct}% · ATR(14) 占收盘价 {outlook.atr_pct}%</p>
+      <p>{outlook.method} · 使用 {outlook.sample_count} 个历史窗口，匹配 {outlook.matching_count} 个，历史数据始于 {outlook.history_start}。</p>
+      <p>这批历史窗口第 5 日收盘上涨占 {outlook.historical_up_share}%，下跌占 {outlook.historical_down_share}%。参考收盘取中位数，盘中高点取第 80 百分位，低点取第 20 百分位。点位是历史情景估计。</p>
+      {content.explanation && <p style={{ whiteSpace: 'pre-wrap' }}>{content.explanation}</p>}
+      {content.ai_note && <p>{content.ai_note}</p>}
+    </section>
+    <section className="report-content-section">
+      <h3>分析时的官方宏观消息</h3>
+      {!!content.unavailable_sources?.length && <p>暂不可读：{content.unavailable_sources.join('、')}</p>}
+      {content.news?.length ? <ul>{content.news.map(item => <li key={item.url}>
+        <a href={/^https?:\/\//i.test(item.url) ? item.url : undefined} target="_blank" rel="noopener noreferrer">{item.title}</a>
+        {' · '}{item.source}{item.published_at && ' · ' + (item.published_at.length === 10 ? item.published_at : reportTime(item.published_at))}
+      </li>)}</ul> : <p>暂无可用消息。</p>}
+    </section>
+  </div>
+}
+
 function ReportContentView({ content }: { content?: ReportContent }) {
   if (!content) return <div className="report-content-empty">该报告暂无结构化正文。</div>
+  if (content.index_outlook) return <IndexOutlookReport content={content} outlook={content.index_outlook} />
   return <div className="report-structured">
     <section className="report-content-section"><h3>任务概况</h3>
       <dl className="report-facts"><div><dt>任务日期</dt><dd>{content.overview?.task_date || '—'}</dd></div>
@@ -122,9 +183,11 @@ export function ReportsPage() {
   const pageRef = useRef<HTMLElement>(null)
   const [location, setLocation] = useState(() => {
     const params = new URLSearchParams(window.location.search)
-    return { q: params.get('q') || '', page: Math.max(1, parseInt(params.get('report_page') || '1') || 1), reportId: params.get('report_id') || '' }
+    return { q: params.get('q') || '', page: Math.max(1, parseInt(params.get('report_page') || '1') || 1), reportId: params.get('report_id') || '', type: params.get('report_type') || '', date: params.get('report_date') || '' }
   })
   const [keyword, setKeyword] = useState(location.q)
+  const [type, setType] = useState(location.type)
+  const [date, setDate] = useState(location.date)
   const [list, setList] = useState<ReportList | null>(null)
   const [report, setReport] = useState<ReportDocument | null>(null)
   const [loading, setLoading] = useState(true)
@@ -134,13 +197,13 @@ export function ReportsPage() {
   useEffect(() => {
     const onBack = () => {
       const params = new URLSearchParams(window.location.search)
-      setLocation({ q: params.get('q') || '', page: Math.max(1, parseInt(params.get('report_page') || '1') || 1), reportId: params.get('report_id') || '' })
+      setLocation({ q: params.get('q') || '', page: Math.max(1, parseInt(params.get('report_page') || '1') || 1), reportId: params.get('report_id') || '', type: params.get('report_type') || '', date: params.get('report_date') || '' })
     }
     window.addEventListener('popstate', onBack)
     return () => window.removeEventListener('popstate', onBack)
   }, [])
 
-  useEffect(() => { setKeyword(location.q) }, [location.q])
+  useEffect(() => { setKeyword(location.q); setType(location.type); setDate(location.date) }, [location.q, location.type, location.date])
 
   useEffect(() => { pageRef.current?.scrollIntoView({ block: 'start', behavior: 'auto' }) }, [location.q, location.page, location.reportId])
 
@@ -152,6 +215,8 @@ export function ReportsPage() {
     async function load() {
       try {
         const params = new URLSearchParams({ q: location.q, page: String(location.page), page_size: '20' })
+        if (location.type) params.set('task_type', location.type)
+        if (location.date) params.set('generated_date', location.date)
         if (location.reportId) {
           const detail = await api<ReportDocument>(`/api/reports/${encodeURIComponent(location.reportId)}`, { signal: controller.signal })
           if (!controller.signal.aborted) setReport(detail)
@@ -167,11 +232,15 @@ export function ReportsPage() {
     }
     void load()
     return () => controller.abort()
-  }, [location.q, location.page, location.reportId, revision])
+  }, [location.q, location.page, location.reportId, location.type, location.date, revision])
 
   function navigateReports(next: typeof location) {
     const url = new URL(window.location.href)
     url.searchParams.set('page', 'reports')
+    if (next.type) url.searchParams.set('report_type', next.type)
+    else url.searchParams.delete('report_type')
+    if (next.date) url.searchParams.set('report_date', next.date)
+    else url.searchParams.delete('report_date')
     if (next.q) url.searchParams.set('q', next.q)
     else url.searchParams.delete('q')
     if (next.page > 1) url.searchParams.set('report_page', String(next.page))
@@ -199,9 +268,15 @@ export function ReportsPage() {
     </header>
 
     {location.reportId ? <button className="secondary-button reports-back" aria-label="返回报告列表" onClick={() => navigateReports({ ...location, reportId: '' })}>← 返回报告列表</button>
-      : <form className="panel reports-search" onSubmit={event => { event.preventDefault(); navigateReports({ q: keyword.trim(), page: 1, reportId: '' }) }}>
+      : <form className="panel reports-search" onSubmit={event => { event.preventDefault(); navigateReports({ q: keyword.trim(), page: 1, reportId: '', type, date }) }}>
+        <div className="report-tags">
+          <label>报告类型 <select value={type} onChange={event => setType(event.target.value)}>
+            <option value="">全部</option><option value="index_outlook">指数分析</option>
+          </select></label>
+          <label>生成日期 <input type="date" value={date} onChange={event => setDate(event.target.value)} /></label>
+        </div>
         <label htmlFor="report-keyword">报告关键词</label>
-        <div className="reports-search-row"><input id="report-keyword" value={keyword} maxLength={500} onChange={event => setKeyword(event.target.value)} placeholder="搜索公司、股票代码、任务 ID 或报告内容" />
+        <div className="reports-search-row"><input id="report-keyword" value={keyword} maxLength={500} onChange={event => setKeyword(event.target.value)} placeholder="搜索指数、公司、代码、任务 ID 或报告内容" />
           <button className="primary" type="submit" disabled={loading}>搜索报告</button>
           <button className="secondary-button" type="button" disabled={loading} onClick={() => setRevision(value => value + 1)} aria-label="刷新报告">{loading ? '刷新中…' : '↻ 刷新'}</button>
         </div>
@@ -212,12 +287,12 @@ export function ReportsPage() {
       : location.reportId && report ? <article className="panel report-document">
         <header className="report-document-header"><div className="report-tags"><span className="report-type">{TASK_TYPES[report.task_type] || report.task_type}</span>{report.markets.map(market => <span key={market} className="report-market">{MARKETS[market] || market}</span>)}</div>
           <h2>{report.title}</h2><p className="report-document-summary">{report.summary}</p>
-          <dl className="report-facts"><div><dt>生成时间 · 上海</dt><dd>{reportTime(report.generated_at)}</dd></div><div><dt>入选数量</dt><dd>{report.passed_count} 只</dd></div><div><dt>任务 ID</dt><dd className="report-task-id">{report.task_id}</dd></div><div><dt>报告 ID</dt><dd className="report-task-id">{report.report_id}</dd></div></dl>
+          <dl className="report-facts"><div><dt>生成时间 · 上海</dt><dd>{reportTime(report.generated_at)}</dd></div>{report.task_type !== 'index_outlook' && <div><dt>入选数量</dt><dd>{report.passed_count} 只</dd></div>}<div><dt>任务 ID</dt><dd className="report-task-id">{report.task_id}</dd></div><div><dt>报告 ID</dt><dd className="report-task-id">{report.report_id}</dd></div></dl>
           <p className="report-symbols">{report.names.join(' · ')}{report.codes.length > 0 && <span>{report.codes.join(' / ')}</span>}</p>
         </header>
         <ReportContentView content={report.content} />
       </article>
-      : !list?.reports.length ? <div className="panel reports-state"><span className="reports-state-icon">⌕</span><h2>{location.q ? '没有找到相关报告' : '还没有归档报告'}</h2><p>{location.q ? '试试公司名称、完整股票代码，或减少关键词。' : '有股票入选且 AI 报告成功入库后，会自动出现在这里。'}</p>{location.q && <button className="secondary-button" onClick={() => navigateReports({ q: '', page: 1, reportId: '' })}>查看全部报告</button>}</div>
+      : !list?.reports.length ? <div className="panel reports-state"><span className="reports-state-icon">⌕</span><h2>{(location.q || location.type || location.date) ? '没有找到相关报告' : '还没有归档报告'}</h2><p>{(location.q || location.type || location.date) ? '试试调整关键词或筛选条件。' : '任务报告保存后会出现在这里。'}</p>{(location.q || location.type || location.date) && <button className="secondary-button" onClick={() => navigateReports({ q: '', page: 1, reportId: '', type: '', date: '' })}>查看全部报告</button>}</div>
       : <><div className="reports-list-heading"><h2>报告列表 <span>{list.total} 篇</span></h2><span>{location.q ? `“${location.q}”的搜索结果 · 相关性优先` : '最近生成优先'}</span></div>
         <div className="reports-grid">{list.reports.map(item => <article className="panel report-card" key={item.report_id}>
           <div className="report-card-top"><span className="report-type">{TASK_TYPES[item.task_type] || item.task_type}</span><time dateTime={item.generated_at}>{reportTime(item.generated_at)}</time></div>
@@ -225,7 +300,7 @@ export function ReportsPage() {
           <p className="report-card-summary"><ReportHighlight text={item.summary} parts={item.highlights?.summary?.[0]} /></p>
           {!!item.highlights?.content_text?.length && <div className="report-content-matches"><span>正文命中</span>{item.highlights.content_text.map((parts, index) => <p className="report-match-snippet" key={index}>…<ReportHighlight parts={parts} />…</p>)}</div>}
           {(['company_names', 'codes'] as const).map(field => item.highlights?.[field]?.map((parts, index) => <p className="report-match-metadata" key={`${field}-${index}`}><span>{field === 'codes' ? '代码命中' : '公司命中'}</span><ReportHighlight parts={parts} /></p>))}
-          <div className="report-tags">{item.markets.map(market => <span key={market} className="report-market">{MARKETS[market] || market}</span>)}<span className="report-count">入选 {item.passed_count} 只</span></div>
+          <div className="report-tags">{item.markets.map(market => <span key={market} className="report-market">{MARKETS[market] || market}</span>)}{item.task_type !== 'index_outlook' && <span className="report-count">入选 {item.passed_count} 只</span>}</div>
           <div className="report-card-bottom"><span className="report-task-id" title={item.task_id}>任务 <ReportHighlight text={item.task_id} parts={item.highlights?.task_id?.[0]} /></span><a href={reportLink(item.report_id)} aria-label={`查看报告：${item.title}`} onClick={event => { event.preventDefault(); navigateReports({ ...location, reportId: item.report_id }) }}>阅读全文 →</a></div>
         </article>)}</div>
         <nav className="reports-pagination" aria-label="报告分页"><span>第 {location.page} / {totalPages} 页 · 共 {list.total} 篇</span><div><button className="secondary-button" disabled={location.page <= 1} onClick={() => navigateReports({ ...location, page: location.page - 1 })}>上一页</button><button className="secondary-button" disabled={location.page >= totalPages} onClick={() => navigateReports({ ...location, page: location.page + 1 })}>下一页</button></div></nav>

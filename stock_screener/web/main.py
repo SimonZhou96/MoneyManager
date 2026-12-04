@@ -44,6 +44,7 @@ from .errors import (
     request_validation_exception_handler,
 )
 from .market_intel import router as market_intel_router
+from .indices import router as indices_router
 from .macro import router as macro_router
 from .jobs import enqueue_web_screening_job, stop_web_screening_job
 from .queue import acquire_screening_locks, release_screening_locks, screening_queue
@@ -104,6 +105,7 @@ app.include_router(options_router, dependencies=_account_provider_dependencies)
 app.include_router(quant_router, dependencies=_optional_account_provider_dependencies)
 app.include_router(reports_router, dependencies=_account_provider_dependencies)
 app.include_router(market_intel_router, dependencies=_account_provider_dependencies)
+app.include_router(indices_router)
 app.include_router(macro_router, dependencies=_account_provider_dependencies)
 app.include_router(sectors_router, dependencies=_account_provider_dependencies)
 app.include_router(stock_terminal_router, dependencies=_account_provider_dependencies)

@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import CodeMirror from '@uiw/react-codemirror'
 import { json } from '@codemirror/lang-json'
 import { api } from './api'
-import { MarketAnalysisPage } from './features/marketAnalysis/MarketAnalysisPage'
+import { IndexAnalysisPage } from './features/marketAnalysis/IndexAnalysisPage'
 import { StockTerminalPanel, type StockTerminalRow } from './features/stockTerminal/StockTerminalPanel'
 import { KlineChart } from './features/marketAnalysis/components/KlineChart'
 import { RuleChainEditor } from './features/ruleEditor/RuleChainEditor'
@@ -558,10 +558,15 @@ function App() {
   }} />
 }
 
+function linkedPage() {
+  const page = new URLSearchParams(window.location.search).get('page')
+  return page === 'reports' || page === 'indices' ? page : 'codeScreening'
+}
+
 function ScreeningApp({ user, onLogout }: { user: User; onLogout: () => void }) {
   const [logoutError, setLogoutError] = useState('')
   const [loggingOut, setLoggingOut] = useState(false)
-  const [page, setPage] = useState(() => new URLSearchParams(window.location.search).get('page') === 'reports' ? 'reports' : 'codeScreening')
+  const [page, setPage] = useState<string>(linkedPage)
   const [selectedTaskId, setSelectedTaskId] = useState('')
   const [selectedJobId, setSelectedJobId] = useState('')
 
@@ -580,16 +585,16 @@ function ScreeningApp({ user, onLogout }: { user: User; onLogout: () => void }) 
 
   function changePage(next: string) {
     const url = new URL(window.location.href)
-    if (next === 'reports') url.searchParams.set('page', 'reports')
+    if (next === 'reports' || next === 'indices') url.searchParams.set('page', next)
     else {
-      for (const key of ['page', 'q', 'report_page', 'report_id']) url.searchParams.delete(key)
+      for (const key of ['page', 'q', 'report_page', 'report_id', 'report_type', 'report_date']) url.searchParams.delete(key)
     }
     window.history.replaceState(null, '', url)
     setPage(next)
   }
 
   useEffect(() => {
-    const onBack = () => setPage(new URLSearchParams(window.location.search).get('page') === 'reports' ? 'reports' : 'codeScreening')
+    const onBack = () => setPage(linkedPage())
     window.addEventListener('popstate', onBack)
     return () => window.removeEventListener('popstate', onBack)
   }, [])
@@ -609,7 +614,7 @@ function ScreeningApp({ user, onLogout }: { user: User; onLogout: () => void }) 
           <button className={page === 'providerSettings' ? 'active' : ''} onClick={() => changePage('providerSettings')}>API 配置</button>
           {/* 暂时隐藏，等个股实验室和规则链完善后再开放 */}
           {/* <button className={page === 'options' ? 'active' : ''} onClick={() => setPage('options')}>期权实验室</button> */}
-          {/* <button className={page === 'marketAnalysis' ? 'active' : ''} onClick={() => setPage('marketAnalysis')}>大盘分析</button> */}
+          <button className={page === 'indices' ? 'active' : ''} onClick={() => changePage('indices')}>指数分析</button>
           <button className={page === 'rules' ? 'active' : ''} onClick={() => changePage('rules')}>规则链</button>
         </nav>
         <div className="sidebar-footer">
@@ -628,7 +633,7 @@ function ScreeningApp({ user, onLogout }: { user: User; onLogout: () => void }) 
         {page === 'providerSettings' && <ProviderSettingsPage />}
         {page === 'options' && <OptionLab />}
         {/* 暂时隐藏，等大盘分析完善后再开放 */}
-        {/* {page === 'marketAnalysis' && <MarketAnalysisPage />} */}
+        {page === 'indices' && <IndexAnalysisPage />}
         {page === 'rules' && <Rules />}
         {page === 'task' && <TaskDetail taskId={selectedTaskId} />}
         {page === 'job' && <ScreeningJobDetail jobId={selectedJobId} />}

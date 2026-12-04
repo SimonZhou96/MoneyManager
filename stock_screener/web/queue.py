@@ -60,7 +60,7 @@ def release_screening_locks(connection: Redis, job_id: str, lock: dict, markets:
     """, len(keys), *keys, value)
 
 
-def enqueue_or_thread(fn: Callable, **kwargs) -> str:
+def enqueue_or_thread(fn: Callable, *, require_worker: bool = False, **kwargs) -> str:
     """Enqueue a background job through RQ; fall back to a daemon thread locally."""
     redis_url = os.getenv("REDIS_URL", "").strip()
     if redis_url:
@@ -68,7 +68,15 @@ def enqueue_or_thread(fn: Callable, **kwargs) -> str:
             from redis import Redis
             from rq import Queue
 
-            queue = Queue("screening", connection=Redis.from_url(redis_url))
+            if require_worker:
+                from rq import Worker
+
+                connection = Redis.from_url(redis_url, socket_connect_timeout=2, socket_timeout=3)
+                queue = Queue("screening", connection=connection)
+                if not Worker.all(queue=queue):
+                    raise RuntimeError("No screening worker is registered")
+            else:
+                queue = Queue("screening", connection=Redis.from_url(redis_url))
             job = queue.enqueue(fn, kwargs=kwargs, job_timeout=int(os.getenv("WEB_JOB_TIMEOUT_SEC", "21600")))
             return f"rq:{job.id}"
         except Exception:

@@ -20,8 +20,10 @@ NBS_PPI_PATH = "价格指数 > 工业生产者出厂价格分类指数 > 工业�
 
 class MacroCache:
     """Per-key single flight; return copies so callers cannot modify cached data."""
-    def __init__(self, clock=time.monotonic):
+    def __init__(self, clock=time.monotonic, *, success_ttl=SUCCESS_TTL, failure_ttl=FAILURE_TTL):
         self.clock = clock
+        self.success_ttl = success_ttl
+        self.failure_ttl = failure_ttl
         self.entries = {}
         self.locks = {}
         self.guard = threading.Lock()
@@ -38,9 +40,9 @@ class MacroCache:
             try:
                 value = loader()
             except Exception as exc:
-                self.entries[key] = (self.clock() + FAILURE_TTL, None, str(exc))
+                self.entries[key] = (self.clock() + self.failure_ttl, None, str(exc))
                 raise
-            ttl = FAILURE_TTL if isinstance(value, dict) and value.get("status") in {"partial", "error"} else SUCCESS_TTL
+            ttl = self.failure_ttl if isinstance(value, dict) and value.get("status") in {"partial", "error"} else self.success_ttl
             self.entries[key] = (self.clock() + ttl, deepcopy(value), None)
             return deepcopy(value)
 
