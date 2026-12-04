@@ -365,6 +365,12 @@ class OpenAICompatibleLLMProvider(LLMProvider):
             return f"{self.api_base}/chat/completions"
         return f"{self.api_base}/v1/chat/completions"
 
+    def chat_options(self) -> Dict[str, Any]:
+        options: Dict[str, Any] = {"temperature": 0.2}
+        if self.model == "gpt-6-luna":
+            options["reasoning_effort"] = "none"
+        return options
+
     def analyze_batch(
         self,
         market: str,
@@ -397,11 +403,9 @@ class OpenAICompatibleLLMProvider(LLMProvider):
                     ),
                 },
             ],
-            "temperature": 0.2,
+            **self.chat_options(),
             "response_format": {"type": "json_object"},
         }
-        if self.model == "gpt-6-luna":
-            payload["reasoning_effort"] = "none"
         headers = {
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
@@ -445,11 +449,9 @@ class OpenAICompatibleLLMProvider(LLMProvider):
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
             ],
-            "temperature": 0.2,
+            **self.chat_options(),
             "response_format": {"type": "json_object"},
         }
-        if self.model == "gpt-6-luna":
-            payload["reasoning_effort"] = "none"
         headers = {
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
@@ -475,6 +477,15 @@ class OpenAICompatibleLLMProvider(LLMProvider):
         data = response.json() or {}
         content = (((data.get("choices") or [{}])[0].get("message") or {}).get("content") or "").strip()
         return _ensure_json_object(_parse_json_content(content))
+
+
+class KimiLLMProvider(OpenAICompatibleLLMProvider):
+    """Moonshot Chat Completions in K2.6 non-thinking mode."""
+
+    name = "kimi"
+
+    def chat_options(self) -> Dict[str, Any]:
+        return {"thinking": {"type": "disabled"}, "temperature": 0.6}
 
 
 class DeepSeekLLMProvider(OpenAICompatibleLLMProvider):

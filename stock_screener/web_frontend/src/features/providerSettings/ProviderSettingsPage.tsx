@@ -27,7 +27,7 @@ type ProviderSettingsResponse = {
 }
 
 const SECTIONS = [
-  { title: '大模型', groupKeys: ['llm_openai', 'llm_codex', 'llm_deepseek'] },
+  { title: '大模型', groupKeys: ['llm_openai', 'llm_codex', 'llm_deepseek', 'llm_kimi'] },
   { title: '新闻搜索', groupKeys: ['search_tavily', 'search_zhipu'] },
   { title: '数据服务', groupKeys: ['data_fred', 'data_funda'] },
 ]

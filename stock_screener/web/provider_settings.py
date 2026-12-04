@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from typing import Dict, List
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -175,7 +176,7 @@ def _test_connection(provider_key: str, values: dict[str, str]) -> str:
     import requests
 
     timeout = (3, 8)
-    if provider_key in {"llm_openai", "llm_codex", "llm_deepseek"}:
+    if provider_key in {"llm_openai", "llm_codex", "llm_deepseek", "llm_kimi"}:
         from signal_analysis.factories import LLMProviderFactory
         from signal_analysis.models import AnalysisSettings
 
@@ -183,6 +184,7 @@ def _test_connection(provider_key: str, values: dict[str, str]) -> str:
             "llm_openai": "openai_compatible",
             "llm_codex": "codex_responses",
             "llm_deepseek": "deepseek",
+            "llm_kimi": "kimi",
         }
         provider = LLMProviderFactory._provider_from_env(
             provider_names[provider_key], AnalysisSettings(),
@@ -196,6 +198,19 @@ def _test_connection(provider_key: str, values: dict[str, str]) -> str:
                 headers=headers,
                 json={"model": provider.model, "input": "Reply with OK.", "max_output_tokens": 8},
                 timeout=timeout,
+            )
+        elif provider_key == "llm_kimi":
+            response = requests.post(
+                provider.chat_completions_url,
+                headers=headers,
+                json={
+                    "model": provider.model,
+                    "messages": [{"role": "user", "content": 'Return the JSON object {"ok":true}.'}],
+                    **provider.chat_options(),
+                    "max_tokens": 32,
+                    "response_format": {"type": "json_object"},
+                },
+                timeout=(3, 15),
             )
         else:
             test_payload = {
@@ -214,6 +229,11 @@ def _test_connection(provider_key: str, values: dict[str, str]) -> str:
             )
         if response.status_code >= 400:
             raise ProviderHttpError(response.status_code)
+        if provider_key == "llm_kimi":
+            content = response.json()["choices"][0]["message"]["content"]
+            result = json.loads(content)
+            if not isinstance(result, dict) or result.get("ok") is not True:
+                raise RuntimeError("Kimi JSON response did not match the connection check")
         return f"连接成功 · {provider.model}"
 
     if provider_key in {"search_tavily", "search_zhipu"}:

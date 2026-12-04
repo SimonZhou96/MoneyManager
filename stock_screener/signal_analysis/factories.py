@@ -14,6 +14,7 @@ from .llm_providers import (
     CodexResponsesLLMProvider,
     DeepSeekLLMProvider,
     FallbackLLMProvider,
+    KimiLLMProvider,
     LLMProvider,
     NullLLMProvider,
     OpenAICompatibleLLMProvider,
@@ -148,7 +149,7 @@ class SearchProviderFactory:
 class LLMProviderFactory:
     """Create an LLM provider from environment configuration."""
 
-    DEFAULT_PROVIDER_ORDER = ["openai_compatible", "codex_responses", "deepseek"]
+    DEFAULT_PROVIDER_ORDER = ["openai_compatible", "codex_responses", "deepseek", "kimi"]
     DEFAULT_OPENAI_MODEL = "gpt-6-luna"
     DEFAULT_CODEX_MODEL = "gpt-6.1-sol"
 
@@ -170,6 +171,16 @@ class LLMProviderFactory:
     def _provider_from_env(provider: str, settings: AnalysisSettings) -> LLMProvider:
         if provider == "codex_responses":
             return LLMProviderFactory._codex_responses_from_env(settings)
+        if provider == "kimi":
+            api_key = (provider_config_value("KIMI_API_KEY", "") or "").strip()
+            if not api_key:
+                return NullLLMProvider()
+            return KimiLLMProvider(
+                api_key=api_key,
+                model="kimi-k2.6",
+                api_base="https://api.moonshot.cn/v1",
+                timeout_sec=settings.timeout_sec,
+            )
         if provider == "deepseek":
             return LLMProviderFactory._deepseek_from_env(settings)
         if provider == "openai_compatible":

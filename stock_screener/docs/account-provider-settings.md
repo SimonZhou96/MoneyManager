@@ -12,7 +12,7 @@ MySQL. The API returns only whether a secret is configured, never its value.
 
 The account API 配置 page and its public API accept API keys only:
 
-- LLM: OpenAI Chat Completions, OpenAI Responses, and DeepSeek.
+- LLM: OpenAI Chat Completions, OpenAI Responses, DeepSeek, and Kimi.
 - Search: Tavily and Zhipu Web Search.
 - Data: FRED and Funda.
 
@@ -20,7 +20,12 @@ API addresses, model names, reasoning settings, provider routing, and search
 options are not account-editable fields. Account-scoped tasks use the built-in
 provider defaults for those values. For example, OpenAI Chat Completions uses
 the `https://api.openai.com` endpoint and `gpt-6-luna` model; OpenAI Responses
-uses the same endpoint and `gpt-6.1-sol` model.
+uses the same endpoint and `gpt-6.1-sol` model. Kimi uses the Moonshot API at
+`https://api.moonshot.cn/v1` and `kimi-k2.6` in non-thinking mode. It is
+attempted after existing providers in the default order. The Kimi connection
+check makes one short JSON completion request. Kimi keys use the existing
+encrypted account storage without a schema migration. Scheduled jobs can
+configure `KIMI_API_KEY` in their environment.
 The public API rejects non-key fields even if a client submits them. Previously
 encrypted non-key values for these groups are ignored by account-scoped tasks;
 they are removed from the saved payload the next time that provider group is
