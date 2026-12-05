@@ -204,19 +204,9 @@ export function KlineChart({ rows, loading, loadingMore, error, diagnostics, tim
   onNeedOlderDataRef.current = onNeedOlderData
   const isUpdatingRef = useRef(false)
   const isInitialRef = useRef(true)
-  const [chartReady, setChartReady] = useState(false)
+  const [chartGeneration, setChartGeneration] = useState(0)
 
-  // Dispose chart on unmount
-  useEffect(() => {
-    return () => {
-      if (chartRef.current) {
-        try { chartRef.current.chart.remove() } catch (_) { /* ignore */ }
-        chartRef.current = null
-      }
-    }
-  }, [])
-
-  // Init chart (re-create when timeframe changes)
+  // Recreate the chart when switching instruments or timeframes.
   useEffect(() => {
     if (!containerRef.current) return
     const container = containerRef.current
@@ -227,13 +217,8 @@ export function KlineChart({ rows, loading, loadingMore, error, diagnostics, tim
       const { createChart, CandlestickSeries, HistogramSeries, LineSeries, createSeriesMarkers } = await import('lightweight-charts')
       if (cancelled) return
 
-      // Clean up previous
-      if (chartRef.current) {
-        try { chartRef.current.chart.remove() } catch (_) { /* ignore */ }
-        chartRef.current = null
-      }
-
       const chart = createChart(container, {
+        autoSize: true,
         layout: {
           background: { color: '#141820' },
           textColor: '#8a8070',
@@ -254,6 +239,8 @@ export function KlineChart({ rows, loading, loadingMore, error, diagnostics, tim
           borderColor: 'rgba(255,255,255,0.06)',
           timeVisible: true,
           secondsVisible: timeframe === '1m',
+          barSpacing: 8,
+          rightOffset: 2,
         },
         handleScroll: { vertTouchDrag: false },
       })
@@ -318,17 +305,23 @@ export function KlineChart({ rows, loading, loadingMore, error, diagnostics, tim
 
       // 异步初始化完成后立即应用已到达的数据
       if (!cancelled && rowsRef.current.length > 0) {
+        isUpdatingRef.current = true
         _applyAll(chartRef.current, rowsRef.current, timeframe, { showMA: showMARef.current, showMACD: showMACDRef.current })
+        chart.timeScale().resetTimeScale()
         isInitialRef.current = false
-      } else {
-        chart.timeScale().fitContent()
+        isUpdatingRef.current = false
       }
-      if (!cancelled) setChartReady(true)
+      setChartGeneration(current => current + 1)
     }
 
     initChart().catch(console.error)
-    return () => { cancelled = true; isInitialRef.current = true }
-  }, [timeframe])
+    return () => {
+      cancelled = true
+      chartRef.current?.chart.remove()
+      chartRef.current = null
+      isInitialRef.current = true
+    }
+  }, [symbol, timeframe])
 
   // Update candle/volume when rows change — 保存/恢复可视范围避免跳动
   useEffect(() => {
@@ -345,7 +338,7 @@ export function KlineChart({ rows, loading, loadingMore, error, diagnostics, tim
     if (savedRange && (savedRange as any).from != null && (savedRange as any).to != null) {
       try { ref.chart.timeScale().setVisibleRange(savedRange as any) } catch (_) { /* ignore */ }
     } else {
-      ref.chart.timeScale().fitContent()
+      ref.chart.timeScale().resetTimeScale()
     }
 
     isInitialRef.current = false
@@ -369,7 +362,7 @@ export function KlineChart({ rows, loading, loadingMore, error, diagnostics, tim
       const volScale = ref.chart.priceScale('volume')
       if (volScale) volScale.applyOptions({ visible: vis })
     } catch (_) { /* ignore */ }
-  }, [showVolume])
+  }, [showVolume, chartGeneration])
 
   // ── MACD ──
   useEffect(() => {
@@ -381,7 +374,7 @@ export function KlineChart({ rows, loading, loadingMore, error, diagnostics, tim
   // Overlay trade markers
   useEffect(() => {
     _applyMarkers(chartRef.current, markers, timeframe)
-  }, [markers, timeframe, chartReady])
+  }, [markers, timeframe, chartGeneration])
 
   return (
     <div className="kline-chart-panel">

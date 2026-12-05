@@ -7,6 +7,7 @@ from math import isfinite
 from zoneinfo import ZoneInfo
 
 import requests
+import exchange_calendars as calendars
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
@@ -92,6 +93,15 @@ def _valid_bar(day, opening, high, low, close):
     ):
         return dict(date=day, open=opening, high=high, low=low, close=close)
     return None
+
+
+def _validate_index_levels(rows):
+    # These are unleveraged broad-market indices. A separate scale often means
+    # a provider inserted a placeholder or an instrument with the wrong units.
+    for previous, current in zip(rows, rows[1:]):
+        close = previous["close"]
+        if current["low"] < close * 0.5 or current["high"] > close * 2:
+            raise ValueError(f"unexpected change in index scale on {current['date']}")
 
 
 def _history_window(period, through):
@@ -298,6 +308,7 @@ def load_bars(symbol, period="2y", *, through=None):
                 raise ValueError("missing latest completed session")
             if period == "10y" and len(rows) < 252:
                 raise ValueError("insufficient history for outlook")
+            _validate_index_levels(rows)
             return rows, source
         except SourceTimeout:
             future.cancel()
@@ -309,20 +320,22 @@ def load_bars(symbol, period="2y", *, through=None):
 
 
 @router.get("/{symbol}")
-def index_history(symbol: str):
+def index_history(symbol: str, previous_session: bool = False):
     if symbol not in INDICES:
         raise HTTPException(404, "未知指数")
     _, zone, cutoff, _ = INDICES[symbol]
     now = datetime.now(ZoneInfo(zone))
+    through, _, calendar_name = session_dates(zone, now.date(), now.hour >= cutoff)
+    if previous_session:
+        through = calendars.get_calendar(calendar_name).previous_session(through).date().isoformat()
     # Cache only completed sessions. Refresh across the closing cutoff even when
     # a request earlier in the day already populated the six-hour cache.
     def completed():
-        through = session_dates(zone, now.date(), now.hour >= cutoff)[0]
         rows, source = load_bars(symbol, through=through)
         return {"rows": rows, "source": source}
 
     try:
-        payload = cache.get((symbol, now.date(), now.hour >= cutoff), completed)
+        payload = cache.get((symbol, through), completed)
     except Exception:
         return JSONResponse(
             status_code=503,
