@@ -110,18 +110,18 @@ class IndexMediaNewsTest(unittest.TestCase):
             "watch": "留意收盘能否守住支撑。", "review": "",
             "news_direction": "跌", "news_reason": "两条消息显示压力。", "news_ids": ["official-1", "media-1"],
         }
-        sessions = ["2026-12-04", "2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10"]
+        sessions = ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11"]
         daily = [{"date": session, "open": 39, "close": 40, "direction": "涨"} for session in sessions]
         with (
             patch.object(outlook, "MarketDatabase", return_value=database),
             patch.object(outlook, "mysql_config_from_env"),
             patch.object(outlook, "datetime", wraps=datetime) as clock,
             patch.object(outlook, "history_cache", MacroCache()),
-            patch.object(outlook, "session_dates", return_value=("2026-12-03", sessions, "XNYS")),
             patch.object(indices, "load_bars", return_value=(bars, "fixture")),
             patch.object(outlook, "estimate", return_value={
                 "direction": "偏涨", "reference_close": 40, "daily_forecasts": daily,
-            }),
+                "historical_up_share": 64.5, "calibration": {"selected_method": "similar"},
+            }) as estimate,
             patch.object(outlook, "market_news", return_value=official),
             patch.object(outlook, "market_media_news", return_value=reports) as media_news,
             patch.object(outlook, "load_account_provider_values", return_value={}),
@@ -136,26 +136,33 @@ class IndexMediaNewsTest(unittest.TestCase):
             }]
             outlook.run_job("test-media")
         media_news.assert_called_once_with("US")
+        estimate.assert_called_once_with(bars, sessions, offset=1)
         repository.return_value.recent_for_instrument.assert_called_once_with(
             "index_outlook", 1, "US", "^NDX", None, limit=5,
         )
         provider.complete_json.assert_called_once()
         self.assertIn("<shuorenhua_skill>", provider.complete_json.call_args.kwargs["system_prompt"])
-        self.assertIn("<index_forecast_backtest_skill>", provider.complete_json.call_args.kwargs["system_prompt"])
+        self.assertIn("独立判断", provider.complete_json.call_args.kwargs["system_prompt"])
+        self.assertIn("优先核对本市场的恐慌和贪婪读数", provider.complete_json.call_args.kwargs["system_prompt"])
         self.assertEqual(provider.complete_json.call_args.kwargs["json_schema"]["required"],
                          ["conclusion", "drivers", "watch", "review", "news_direction", "news_reason", "news_ids"])
         prompt = json.loads(provider.complete_json.call_args.kwargs["user_prompt"])
         self.assertEqual(prompt["recent_daily_ohlc"], bars[-30:])
         self.assertEqual(prompt["official_news"], official)
         self.assertEqual(prompt["media_news"], reports)
-        self.assertEqual(prompt["estimate"]["daily_forecasts"], daily)
-        self.assertEqual(prompt["previous_reports"][0]["report_id"], "previous")
-        self.assertEqual(prompt["previous_reports"][0]["task_date"], prompt["estimate"]["base_date"])
-        self.assertEqual(prompt["previous_reports"][0]["forecast"]["direction"], "偏弱")
+        self.assertEqual(prompt["market_snapshot"]["sessions"], sessions)
+        self.assertEqual(prompt["market_snapshot"]["base_date"], "2026-12-03")
+        self.assertEqual(prompt["completed_review"], [])
+        self.assertNotIn("estimate", prompt)
+        self.assertNotIn("previous_reports", prompt)
+        for field in ("direction", "daily_forecasts", "reference_close", "calibration", "historical_up_share"):
+            self.assertNotIn(field, prompt["market_snapshot"])
         report = repository.return_value.save.call_args.args[0]
         self.assertEqual(report["content"]["news"], official["items"])
         self.assertEqual(report["content"]["media_news"], reports)
         self.assertEqual(report["content"]["index_outlook"]["daily_forecasts"], daily)
+        self.assertEqual(report["content"]["previous_reports"][0]["forecast"]["direction"], "偏弱")
+        self.assertEqual(report["content"]["index_outlook"]["forecast_offset_sessions"], 1)
         trial = report["content"]["index_news_trial"]
         self.assertEqual(trial["session"], "2026-12-07")
         self.assertEqual(trial["baseline_direction"], "涨")

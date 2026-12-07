@@ -41,7 +41,11 @@ type IndexOutlookContent = {
   base_date: string
   base_close: number
   sessions: string[]
-  daily_forecasts?: { date: string; open: number; close: number; direction: '涨' | '跌' | '持平' }[]
+  daily_forecasts?: {
+    date: string; open: number; close: number; direction: '涨' | '跌' | '持平' | '方向不明'
+    direction_evidence?: { method: string; validation_sessions: number; balanced_accuracy_pct: number; p_value: number
+      direction_by_class: Record<'up' | 'down' | 'flat', DirectionRecall> } | null
+  }[]
   calibration?: {
     selected_method: string
     window_count: number
@@ -220,26 +224,36 @@ function IndexNewsComparison({ trial }: { trial: IndexNewsTrial }) {
 function IndexOutlookReport({ content, outlook }: { content: ReportContent; outlook: IndexOutlookContent }) {
   const points = (value: number) => value.toLocaleString('zh-CN', { maximumFractionDigits: 2 }) + ' 点'
   const days = outlook.daily_forecasts
+  const hasIndependentDirection = days?.some(day => day.direction_evidence !== undefined)
   const backtest = outlook.calibration
   const figures = [
-    ['整体方向', outlook.direction],
+    ['五日整体方向', outlook.direction],
     ...(days?.length ? [] : [['第 5 日参考收盘', points(outlook.reference_close)]]),
     ['盘中上行参考位', points(outlook.upper_level)], ['盘中下行参考位', points(outlook.lower_level)],
   ]
   return <div className="report-structured">
     <section className="report-content-section">
-      <h3>未来 5 个交易日展望</h3>
+      <h3>未来 5 个交易日量化展望</h3>
       <p>基准收盘 {outlook.base_date} · {points(outlook.base_close)}</p>
       {days?.length ? <>
         <div className="table-wrap">
           <table aria-label="未来 5 个交易日预计点位">
-            <thead><tr><th scope="col">交易日</th><th scope="col">预计开盘</th><th scope="col">预计收盘</th><th scope="col">日内涨跌</th></tr></thead>
+            <thead><tr><th scope="col">交易日</th><th scope="col">{hasIndependentDirection ? '参考开盘' : '预计开盘'}</th>
+              <th scope="col">{hasIndependentDirection ? '参考收盘' : '预计收盘'}</th><th scope="col">日内涨跌</th></tr></thead>
             <tbody>{days.map(day => <tr key={day.date}>
               <td>{day.date}</td><td>{points(day.open)}</td><td>{points(day.close)}</td><td>{day.direction}</td>
             </tr>)}</tbody>
           </table>
         </div>
-        <p>日内涨跌按当天预计收盘和预计开盘比较。</p>
+        <p>{hasIndependentDirection
+          ? '日内方向指当天收盘相对开盘的涨跌，由单独的模型判断。点位是参考估计。验证证据不足时，方向显示为不明。'
+          : '日内涨跌按当天预计收盘和预计开盘比较。'}</p>
+        {hasIndependentDirection && <details>
+          <summary>查看日内方向验证</summary>
+          <ul>{days.map(({ date, direction_evidence: evidence }) => <li key={date}>{date} · {evidence
+            ? `${evidence.method} · ${evidence.validation_sessions} 个验证日 · 平衡准确率 ${evidence.balanced_accuracy_pct.toFixed(1)}% · 上涨命中 ${directionRecall(evidence.direction_by_class.up)} · 下跌命中 ${directionRecall(evidence.direction_by_class.down)} · 单侧检验 p 值 ${evidence.p_value.toFixed(3)}`
+            : '验证样本不足'}</li>)}</ul>
+        </details>}
       </> : <p>覆盖交易日 {outlook.sessions.join('、')}</p>}
       {outlook.calendar_note && <p>{outlook.calendar_note}</p>}
       <dl className="report-facts">{figures.map(([label, value]) =>
@@ -247,7 +261,7 @@ function IndexOutlookReport({ content, outlook }: { content: ReportContent; outl
     </section>
     {content.index_news_trial && <IndexNewsComparison trial={content.index_news_trial} />}
     <section className="report-content-section">
-      <h3>判断依据</h3>
+      <h3>AI 市场解读</h3>
       {content.explanation && <p style={{ whiteSpace: 'pre-wrap' }}>{content.explanation}</p>}
       {content.ai_note && <p>{content.ai_note}</p>}
       <details>
@@ -258,7 +272,7 @@ function IndexOutlookReport({ content, outlook }: { content: ReportContent; outl
       </details>
     </section>
     {backtest && <section className="report-content-section">
-      <h3>回测与方法选择</h3>
+      <h3>{hasIndependentDirection ? '参考点位模型回测' : '回测与方法选择'}</h3>
       <p>本次采用{backtest.candidates[backtest.selected_method].label}。{backtest.selection_rule === 'balanced_accuracy'
         ? '先比较平衡准确率（上涨命中率和下跌命中率的平均值），同分时选点位误差更小的方法。'
         : backtest.selection_rule === 'insufficient_directions'

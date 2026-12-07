@@ -1,4 +1,7 @@
 """Five-session estimates from completed index bars."""
+from math import comb
+from zoneinfo import ZoneInfo
+
 import numpy as np
 import pandas as pd
 import exchange_calendars as calendars
@@ -11,8 +14,13 @@ CALENDARS = {
 HORIZON = 5
 MIN_HISTORY = 252
 MIN_MATCHES = 20
-MODEL_VERSION = "index-outlook-v4"
+MODEL_VERSION = "index-outlook-v6"
 CALIBRATION_WINDOWS = 26
+DIRECTION_WINDOWS = 104
+MIN_DIRECTION_CLASS = 5
+MAX_DIRECTION_P_VALUE = .05
+DIRECTION_LABELS = {1: "涨", -1: "跌", 0: "持平"}
+DIRECTION_UNKNOWN = "方向不明"
 METHODS = {
     "last_close": "沿用基准收盘",
     "recent_intraday": "近一年典型日内走势",
@@ -21,23 +29,34 @@ METHODS = {
     "similar": "历史相似行情",
 }
 
-
-
-def session_dates(zone, today, past_cutoff):
+def session_dates(zone, now):
+    """Return the completed session, unopened targets, calendar, and skipped sessions."""
     calendar_name = CALENDARS[zone]
     calendar = calendars.get_calendar(calendar_name)
-    day = pd.Timestamp(today)
+    instant = pd.Timestamp(now).tz_convert("UTC")
+    day = pd.Timestamp(instant.tz_convert(ZoneInfo(zone)).date())
     latest = calendar.date_to_session(day, direction="previous")
-    if latest == day and not past_cutoff:
-        latest = calendar.previous_session(latest)
-    future = [calendar.session_offset(latest, i).date().isoformat() for i in range(1, HORIZON + 1)]
-    return latest.date().isoformat(), future, calendar_name
+    if latest == day:
+        close = calendar.session_close(day)
+        if calendar_name == "XHKG":
+            # HKEX's closing auction ends up to ten minutes after continuous trading.
+            close += pd.Timedelta(minutes=10)
+        if instant < close:
+            latest = calendar.previous_session(latest)
+    offset = int(latest != day and calendar.is_session(day) and instant >= calendar.session_open(day))
+    future = [calendar.session_offset(latest, i).date().isoformat()
+              for i in range(1 + offset, HORIZON + 1 + offset)]
+    return latest.date().isoformat(), future, calendar_name, offset
 
 
-def _historical_paths(end, quotes, regime, atr, move):
+def session_has_opened(calendar_name, day, now):
+    return pd.Timestamp(now) >= calendars.get_calendar(calendar_name).session_open(day)
+
+
+def _historical_paths(end, quotes, regime, atr, move, offset=0):
     # Each sample ends within the available history and covers a separate five-session window.
-    origins = np.arange(end - HORIZON, 58, -HORIZON)
-    indices = origins[:, None] + np.arange(1, HORIZON + 1)
+    origins = np.arange(end - HORIZON - offset, 58, -HORIZON)
+    indices = origins[:, None] + np.arange(1 + offset, HORIZON + 1 + offset)
     windows = quotes[indices] / quotes[origins, 1][:, None, None]
     matching = (
         (regime[origins] == regime[end])
@@ -88,15 +107,15 @@ def direction_metrics(actual, predicted):
     }
 
 
-def _calibrate(end, quotes, regime, atr, move, eligible):
+def _calibrate(end, quotes, regime, atr, move, eligible, offset=0):
     first = max(MIN_HISTORY - 1, end - CALIBRATION_WINDOWS * HORIZON)
-    count = (end - first) // HORIZON
-    if count == 0:
+    count = (end - first - offset) // HORIZON
+    if count <= 0:
         return None
-    origins = range(end - count * HORIZON, end, HORIZON)
-    actual = np.stack([quotes[i + 1:i + HORIZON + 1, :2] for i in origins])
+    origins = range(end - offset - count * HORIZON, end - offset, HORIZON)
+    actual = np.stack([quotes[i + 1 + offset:i + HORIZON + 1 + offset, :2] for i in origins])
     actual_directions = np.sign(actual[:, :, 1] - actual[:, :, 0])
-    forecasts = [_historical_paths(i, quotes, regime, atr, move)[0] for i in origins]
+    forecasts = [_historical_paths(i, quotes, regime, atr, move, offset)[0] for i in origins]
     metrics = {}
     losses = {}
     for method in METHODS:
@@ -131,7 +150,63 @@ def _calibrate(end, quotes, regime, atr, move, eligible):
     }
 
 
-def estimate(bars, sessions):
+def _direction_p_value(actual, predicted):
+    """One-sided exact test for a positive association between two directions."""
+    directional = (actual != 0) & (predicted != 0)
+    actual_up = actual[directional] == 1
+    predicted_up = predicted[directional] == 1
+    total, up, calls = len(actual_up), int(actual_up.sum()), int(predicted_up.sum())
+    if min(up, total - up) < MIN_DIRECTION_CLASS:
+        return 1.0
+    correct_up = int((actual_up & predicted_up).sum())
+    return sum(comb(up, n) * comb(total - up, calls - n)
+               for n in range(correct_up, min(up, calls) + 1)) / comb(total, calls)
+
+
+def _intraday_outlook(quotes, offset):
+    """Choose on older windows, then check the frozen rule on newer windows."""
+    intraday_return = quotes[:, 1] / quotes[:, 0] - 1
+    last_session = np.sign(intraday_return)
+    last_week = np.sign(pd.Series(intraday_return).rolling(HORIZON).sum().to_numpy())
+    rules = {
+        "上一日延续": last_session,
+        "上一日反转": -last_session,
+        "近五日延续": last_week,
+        "近五日反转": -last_week,
+    }
+    end = len(quotes) - 1
+    last_origin = end - offset - HORIZON
+    origins = last_origin - np.arange(DIRECTION_WINDOWS) * HORIZON
+    origins = origins[origins >= HORIZON - 1][::-1]
+    selection, validation = np.split(origins, [len(origins) * 2 // 3])
+    forecasts = []
+    for lead in range(1 + offset, HORIZON + 1 + offset):
+        selected_actual = last_session[selection + lead]
+        validated_actual = last_session[validation + lead]
+        direction, evidence = DIRECTION_UNKNOWN, None
+        if all(np.count_nonzero(actual == sign) >= MIN_DIRECTION_CLASS
+               for actual in (selected_actual, validated_actual) for sign in (1, -1)):
+            scores = {name: direction_metrics(selected_actual, signals[selection])["balanced_accuracy_pct"]
+                      for name, signals in rules.items()}
+            method = max(scores, key=scores.__getitem__)
+            validated_predictions = rules[method][validation]
+            checked = direction_metrics(validated_actual, validated_predictions)
+            p_value = _direction_p_value(validated_actual, validated_predictions)
+            evidence = {
+                "method": method, "validation_sessions": len(validation),
+                "balanced_accuracy_pct": checked["balanced_accuracy_pct"],
+                "direction_by_class": checked["direction_by_class"],
+                "p_value": p_value,
+            }
+            if (scores[method] > 50 and checked["balanced_accuracy_pct"] > 50
+                    and p_value <= MAX_DIRECTION_P_VALUE
+                    and rules[method][end] != 0):
+                direction = DIRECTION_LABELS[rules[method][end]]
+        forecasts.append((direction, evidence))
+    return forecasts
+
+
+def estimate(bars, sessions, *, offset=0):
     if len(sessions) != HORIZON:
         raise ValueError("指数展望需要五个交易日")
     if len(bars) < MIN_HISTORY:
@@ -150,20 +225,22 @@ def estimate(bars, sessions):
     regime = np.select([(close > ma20) & (ma20 > ma60), (close < ma20) & (ma20 < ma60)],
                        [1, -1], default=0)
     end = len(frame) - 1
-    forecasts, full, similar, matching_count = _historical_paths(end, quotes, regime, atr_pct, move5)
+    forecasts, full, similar, matching_count = _historical_paths(end, quotes, regime, atr_pct, move5, offset)
     eligible = [method for method in METHODS if method != "similar" or matching_count >= MIN_MATCHES]
-    calibration = _calibrate(end, quotes, regime, atr_pct, move5, eligible)
+    calibration = _calibrate(end, quotes, regime, atr_pct, move5, eligible, offset)
     method = calibration["selected_method"] if calibration else list(eligible)[-1]
     windows = similar if method == "similar" else full
     returns = windows[:, -1, 1] - 1
     up_share, down_share = float(np.mean(returns > 0)), float(np.mean(returns < 0))
     base = float(close.iloc[-1])
     daily_forecasts = []
-    for session, (opening, closing) in zip(sessions, forecasts[method], strict=True):
+    for session, (opening, closing), (signal, evidence) in zip(
+        sessions, forecasts[method], _intraday_outlook(quotes, offset), strict=True,
+    ):
         op, cp = float(opening), float(closing)
         daily_forecasts.append({
             "date": session, "open": op, "close": cp,
-            "direction": "涨" if cp > op else "跌" if cp < op else "持平",
+            "direction": signal, "direction_evidence": evidence,
         })
     last_close = daily_forecasts[-1]["close"]
     direction = "方向不明"
@@ -217,6 +294,7 @@ def evaluate_previous_forecasts(reports, bars, calendar_name):
                 "actual_open": opening, "actual_close": closing, "actual_direction": direction,
                 "open_error": round(prediction["open"] - opening, 2),
                 "close_error": round(prediction["close"] - closing, 2),
-                "direction_hit": prediction["direction"] == direction,
+                "direction_hit": (None if prediction["direction"] == DIRECTION_UNKNOWN
+                                  else prediction["direction"] == direction),
             }
     return list(results.values())

@@ -62,28 +62,27 @@ EASTMONEY_CODES = {
     "000001.SS": "1.000001",
     "399001.SZ": "0.399001",
 }
-# The local cutoff allows time for the closing auction and delayed publication.
 INDICES = {
-    "^GSPC": ("美国 · 标普 500", "America/New_York", 17, "US"),
-    "^IXIC": ("美国 · 纳斯达克综合", "America/New_York", 17, "US"),
-    "^NDX": ("美国 · 纳斯达克 100", "America/New_York", 17, "US"),
-    "000001.SS": ("中国 · 上证综指", "Asia/Shanghai", 16, "CN"),
-    "399001.SZ": ("中国 · 深证成指", "Asia/Shanghai", 16, "CN"),
-    "^HSI": ("中国香港 · 恒生指数", "Asia/Hong_Kong", 17, "HK"),
-    "^N225": ("日本 · 日经 225", "Asia/Tokyo", 17, "JP"),
-    "^KS11": ("韩国 · KOSPI", "Asia/Seoul", 17, "KR"),
-    "^KQ11": ("韩国 · KOSDAQ", "Asia/Seoul", 17, "KR"),
-    "^STOXX": ("泛欧 · STOXX Europe 600", "Europe/Berlin", 19, "EU"),
-    "^STOXX50E": ("欧元区 · EURO STOXX 50", "Europe/Berlin", 19, "EU"),
-    "^GDAXIP": ("德国 · DAX 价格指数", "Europe/Berlin", 19, "EU"),
-    "^FCHI": ("法国 · CAC 40", "Europe/Paris", 19, "EU"),
-    "^FTSE": ("英国 · FTSE 100", "Europe/London", 18, "GB"),
+    "^GSPC": ("美国 · 标普 500", "America/New_York", "US"),
+    "^IXIC": ("美国 · 纳斯达克综合", "America/New_York", "US"),
+    "^NDX": ("美国 · 纳斯达克 100", "America/New_York", "US"),
+    "000001.SS": ("中国 · 上证综指", "Asia/Shanghai", "CN"),
+    "399001.SZ": ("中国 · 深证成指", "Asia/Shanghai", "CN"),
+    "^HSI": ("中国香港 · 恒生指数", "Asia/Hong_Kong", "HK"),
+    "^N225": ("日本 · 日经 225", "Asia/Tokyo", "JP"),
+    "^KS11": ("韩国 · KOSPI", "Asia/Seoul", "KR"),
+    "^KQ11": ("韩国 · KOSDAQ", "Asia/Seoul", "KR"),
+    "^STOXX": ("泛欧 · STOXX Europe 600", "Europe/Berlin", "EU"),
+    "^STOXX50E": ("欧元区 · EURO STOXX 50", "Europe/Berlin", "EU"),
+    "^GDAXIP": ("德国 · DAX 价格指数", "Europe/Berlin", "EU"),
+    "^FCHI": ("法国 · CAC 40", "Europe/Paris", "EU"),
+    "^FTSE": ("英国 · FTSE 100", "Europe/London", "GB"),
 }
 
 
 @router.get("")
 def index_catalog():
-    return [{"symbol": symbol, "name": item[0], "market": item[3]} for symbol, item in INDICES.items()]
+    return [{"symbol": symbol, "name": item[0], "market": item[2]} for symbol, item in INDICES.items()]
 
 
 def _valid_bar(day, opening, high, low, close):
@@ -322,9 +321,9 @@ def load_bars(symbol, period="2y", *, through=None):
 def index_history(symbol: str, response: Response, previous_session: bool = False):
     if symbol not in INDICES:
         raise HTTPException(404, "未知指数")
-    _, zone, cutoff, _ = INDICES[symbol]
+    _, zone, _ = INDICES[symbol]
     now = datetime.now(ZoneInfo(zone))
-    through, _, calendar_name = session_dates(zone, now.date(), now.hour >= cutoff)
+    through, _, calendar_name, _ = session_dates(zone, now)
     if previous_session:
         through = calendars.get_calendar(calendar_name).previous_session(through).date().isoformat()
     # Cache only completed sessions. Refresh across the closing cutoff even when
@@ -376,14 +375,14 @@ def index_history(symbol: str, response: Response, previous_session: bool = Fals
 def index_macro_news(symbol: str):
     if symbol not in INDICES:
         raise HTTPException(404, "未知指数")
-    return market_news(INDICES[symbol][3])
+    return market_news(INDICES[symbol][2])
 
 
 @router.get("/{symbol}/media-news")
 def index_media_news(symbol: str):
     if symbol not in INDICES:
         raise HTTPException(404, "未知指数")
-    return market_media_news(INDICES[symbol][3])
+    return market_media_news(INDICES[symbol][2])
 
 
 @market_news_router.get("/{market}/official")

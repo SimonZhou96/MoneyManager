@@ -18,7 +18,7 @@ def capture(daily_forecasts, official, media, observed_at):
     cutoff = observed_at.astimezone(NEW_YORK)
     calendar = calendars.get_calendar("XNYS")
     target = next((day for day in daily_forecasts if calendar.session_open(day["date"]) > cutoff), None)
-    if target is None:
+    if target is None or target["direction"] not in SIGNS:
         return None
     messages = []
     urls = set()

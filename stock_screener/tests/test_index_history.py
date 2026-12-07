@@ -59,7 +59,7 @@ class IndexHistoryTests(TestCase):
         with (
             TestClient(app) as client,
             patch.object(indices, "chart_kline_cache", KlineLRU()),
-            patch.object(indices, "session_dates", return_value=("2026-12-04", [], "XNYS")),
+            patch.object(indices, "session_dates", return_value=("2026-12-04", [], "XNYS", 0)),
             patch.object(indices, "load_bars", side_effect=source),
         ):
             url = "/api/indices/%5ENDX"

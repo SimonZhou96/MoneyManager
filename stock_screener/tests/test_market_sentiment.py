@@ -7,6 +7,7 @@ from unittest.mock import Mock, patch
 import market_sentiment as sentiment
 from potential_analysis.macro_timeseries import MacroCache
 from signal_analysis.llm_providers import SignalAnalysisPromptBuilder
+from signal_analysis.models import ScreeningSignalRow
 from web import index_outlook_jobs
 
 
@@ -72,3 +73,18 @@ def test_index_explanation_sends_local_and_reference_metrics_in_one_model_call()
     assert json.loads(call["user_prompt"])["market_sentiment"] == context
     assert [row["market"] for row in context["local"]] == ["JP"]
     assert len(context["references"]) == 3
+
+
+def test_stock_report_prompt_uses_the_saved_snapshot_once():
+    saved = sentiment.sentiment_context("A", _observations())
+    signal = ScreeningSignalRow(
+        index=0, code="600519", name="样本", market="A", market_label="A 股",
+        pe_ratio="", market_cap="", sector="", conditions_met="",
+        instrument_report_context={"screening_passed": False, "market_sentiment": saved},
+    )
+    with patch("signal_analysis.llm_providers.market_sentiment_snapshot") as fetch:
+        payload = json.loads(SignalAnalysisPromptBuilder.user_prompt("A", [signal], [], [], [], {}))
+    fetch.assert_not_called()
+    assert payload["market_sentiment"] == saved
+    assert payload["signals"][0]["instrument_report_context"] == {"screening_passed": False}
+    assert signal.instrument_report_context["market_sentiment"] == saved

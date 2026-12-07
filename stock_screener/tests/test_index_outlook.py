@@ -1,12 +1,44 @@
+from datetime import datetime
 from unittest import TestCase
 from unittest.mock import patch
 
 import numpy as np
 
-from web.index_outlook import _calibrate, direction_metrics, estimate, evaluate_previous_forecasts
+from web.index_outlook import (
+    _calibrate, _direction_p_value, _historical_paths, _intraday_outlook, direction_metrics, estimate,
+    evaluate_previous_forecasts, session_dates,
+)
 
 
 class IndexOutlookTest(TestCase):
+    def test_report_dates_use_open_and_close_for_each_market(self):
+        cases = [
+            ("Asia/Shanghai", "2026-12-07T09:29:59+08:00", "2026-12-04", "2026-12-07", 0),
+            ("Asia/Shanghai", "2026-12-07T09:30:00+08:00", "2026-12-04", "2026-12-08", 1),
+            ("Asia/Shanghai", "2026-12-07T15:00:00+08:00", "2026-12-07", "2026-12-08", 0),
+            ("Asia/Hong_Kong", "2026-12-07T15:28:00+08:00", "2026-12-04", "2026-12-08", 1),
+            ("Asia/Hong_Kong", "2026-12-07T16:09:59+08:00", "2026-12-04", "2026-12-08", 1),
+            ("Asia/Hong_Kong", "2026-12-07T16:10:00+08:00", "2026-12-07", "2026-12-08", 0),
+            ("Asia/Hong_Kong", "2026-12-24T12:10:00+08:00", "2026-12-24", "2026-12-28", 0),
+            ("America/New_York", "2026-12-07T15:27:00+08:00", "2026-12-04", "2026-12-07", 0),
+            ("America/New_York", "2026-11-27T13:01:00-05:00", "2026-11-27", "2026-11-30", 0),
+            ("America/New_York", "2026-11-26T15:00:00-05:00", "2026-11-25", "2026-11-27", 0),
+        ]
+        for zone, instant, base, first_target, expected_offset in cases:
+            with self.subTest(zone=zone, instant=instant):
+                actual_base, sessions, _, offset = session_dates(zone, datetime.fromisoformat(instant))
+                self.assertEqual((actual_base, sessions[0], offset), (base, first_target, expected_offset))
+                self.assertEqual(len(sessions), 5)
+
+    def test_historical_paths_keep_the_correct_horizon_after_skipping_today(self):
+        levels = 100 * 1.02 ** np.arange(80)
+        quotes = np.repeat(levels[:, None], 4, axis=1)
+        regime, atr, move = np.zeros(80), np.full(80, 0.02), np.zeros(80)
+        direct, *_ = _historical_paths(79, quotes, regime, atr, move)
+        skipped, *_ = _historical_paths(79, quotes, regime, atr, move, offset=1)
+        np.testing.assert_array_equal(skipped["historical"][:4], direct["historical"][1:])
+        self.assertAlmostEqual(skipped["historical"][-1, 1], round(levels[-1] * 1.02 ** 6, 2))
+
     def test_daily_points_follow_selected_windows_and_keep_last_close_consistent(self):
         opens = [95, 105, 100, 99, 101]
         bars = [{"open": opens[i % 5], "high": 106, "low": 94, "close": 100} for i in range(252)]
@@ -17,7 +49,7 @@ class IndexOutlookTest(TestCase):
         actual = forecast["daily_forecasts"]
         self.assertEqual([item["date"] for item in actual], sessions)
         self.assertEqual([item["open"] for item in actual], [100, 99, 101, 95, 105])
-        self.assertEqual([item["direction"] for item in actual], ["持平", "涨", "跌", "涨", "跌"])
+        self.assertEqual([item["direction"] for item in actual], ["方向不明"] * 5)
         self.assertEqual(forecast["reference_close"], actual[-1]["close"])
 
     def test_calibration_uses_recent_baseline_when_only_one_direction_has_observations(self):
@@ -39,6 +71,37 @@ class IndexOutlookTest(TestCase):
         self.assertEqual(cal["selection_rule"], "insufficient_directions")
         self.assertIsNone(cal["candidates"]["recent_intraday"]["balanced_accuracy_pct"])
         self.assertTrue(all(day["open"] == 99 and day["close"] == 100 for day in forecast["daily_forecasts"]))
+        self.assertTrue(all(day["direction"] == "方向不明" for day in forecast["daily_forecasts"]))
+
+    def test_intraday_rules_validate_each_lead_and_respect_skipped_session(self):
+        quotes = np.column_stack([np.full(600, 100.), np.resize([99., 101.], 600)])
+        direct = _intraday_outlook(quotes, 0)
+        skipped = _intraday_outlook(quotes, 1)
+
+        self.assertEqual([signal for signal, _ in direct], ["跌", "涨", "跌", "涨", "跌"])
+        self.assertEqual([signal for signal, _ in skipped], ["涨", "跌", "涨", "跌", "涨"])
+        self.assertTrue(all(evidence["balanced_accuracy_pct"] == 100 for _, evidence in direct + skipped))
+
+    def test_intraday_reversal_must_work_on_newer_validation_sessions(self):
+        quotes = np.column_stack([np.full(600, 100.), np.resize([99., 101.], 600)])
+        for origin in range(424, 595, 5):
+            quotes[origin + 1, 1] = quotes[origin, 1]
+
+        signal, evidence = _intraday_outlook(quotes, 0)[0]
+
+        self.assertEqual(evidence["method"], "上一日反转")
+        self.assertEqual(evidence["balanced_accuracy_pct"], 0)
+        self.assertEqual(signal, "方向不明")
+
+    def test_direction_verification_rejects_a_weak_edge(self):
+        actual = np.repeat([1, -1], 10)
+        predicted = np.tile(np.repeat([1, -1], [6, 4]), 2)
+        predicted[-2:] = -1
+        predicted[10:12] = -1
+
+        self.assertGreater(direction_metrics(actual, predicted)["balanced_accuracy_pct"], 50)
+        self.assertGreater(_direction_p_value(actual, predicted), .05)
+        self.assertLess(_direction_p_value(actual, actual), .05)
 
     def test_direction_metrics_give_up_and_down_equal_weight(self):
         actual = np.array([1, 1, 1, -1, 0])
@@ -90,6 +153,8 @@ class IndexOutlookTest(TestCase):
             "actual_open": 100, "actual_close": 102, "actual_direction": "涨",
             "open_error": -1, "close_error": 1, "direction_hit": True,
         }])
+        predictions[0]["direction"] = "方向不明"
+        self.assertIsNone(evaluate_previous_forecasts(reports, bars, "XSHG")[0]["direction_hit"])
 
 
 class IndexNewsTrialTest(TestCase):
@@ -113,6 +178,7 @@ class IndexNewsTrialTest(TestCase):
         self.assertEqual(forecast(snapshot, {"direction": "涨", "reason": "test", "news_ids": []}, cutoff)["direction"], "涨")
         opened = datetime.fromisoformat(snapshot["opens_at"])
         self.assertIsNone(capture(daily, official, media, opened))
+        self.assertIsNone(capture([dict(daily[0], direction="方向不明")], official, media, cutoff))
         self.assertIsNone(forecast(snapshot, {"direction": "跌", "reason": "test", "news_ids": ["media-1"]}, opened))
 
     def test_scores_same_completed_dates_once_and_rejects_post_open_forecasts(self):
