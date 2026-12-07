@@ -37,7 +37,8 @@ def known_price(price, time, tolerance):
 
 
 def market_features(calendar_name, dates, quotes):
-    cal = calendars.get_calendar(calendar_name, start="2022-12-01", end="2026-12-31")
+    year_end = f"{dates.max().year}-12-31"
+    cal = calendars.get_calendar(calendar_name, start="2022-12-01", end=year_end)
     cutoff = cal.schedule.open.loc[dates] - pd.Timedelta(minutes=10)
     auction_buffer = pd.Timedelta(minutes=15 if calendar_name == "XHKG" else 5)
     previous_close = (cal.schedule.close + auction_buffer).shift().loc[dates]
@@ -62,18 +63,25 @@ def load_checkpoint(directory, market):
     return old, returns, residuals, validation.index, test.index
 
 
-def predict_residuals(features, residuals, dates):
-    corrections = pd.DataFrame(index=dates, columns=["开盘", "直接收盘", "日内"], dtype=float)
+def fit_residual_model(features, residuals):
     nq_cols = [column for column in features if column.startswith("NQ_")]
     fx_cols = [column for column in features if column not in nq_cols]
     eligible_train = features[nq_cols].notna().any(axis=1) & features[fx_cols].notna().any(axis=1)
+    return fit_correction(features.loc[eligible_train], residuals)
+
+
+def fit_correction(train, residuals):
+    if len(train) < 120:
+        raise ValueError(f"Only {len(train)} completed sessions to train on")
+    model = make_pipeline(SimpleImputer(strategy="constant", fill_value=0, add_indicator=True,
+                                         keep_empty_features=True), StandardScaler(), Ridge(alpha=100))
+    return model.fit(train, residuals.loc[train.index, ["开盘", "直接收盘", "日内"]] * 100)
+
+
+def predict_residuals(features, residuals, dates):
+    corrections = pd.DataFrame(index=dates, columns=["开盘", "直接收盘", "日内"], dtype=float)
     for month, group in features.loc[dates].groupby(dates.to_period("M")):
-        train = features.loc[(features.index < month.start_time) & eligible_train]
-        if len(train) < 120:
-            raise ValueError(f"Only {len(train)} completed sessions to train on before {month}")
-        model = make_pipeline(SimpleImputer(strategy="constant", fill_value=0, add_indicator=True,
-                                             keep_empty_features=True), StandardScaler(), Ridge(alpha=100))
-        model.fit(train, residuals.loc[train.index, corrections.columns] * 100)
+        model = fit_residual_model(features.loc[features.index < month.start_time], residuals)
         corrections.loc[group.index] = model.predict(group) / 100
         corrections.loc[group.index[group.isna().all(axis=1)]] = 0
     corrections["分解收盘"] = corrections["开盘"] + corrections["日内"]
@@ -90,7 +98,7 @@ def direction_stats(observed, forecast, eligible):
             "down": [int((hits & (observed_sign == -1)).sum()), int((observed_sign == -1).sum())]}
 
 
-def block_interval(difference, mask):
+def block_interval(difference, mask, confidence=.95):
     n = len(difference)
     rng = np.random.default_rng(519)
     starts = rng.integers(n, size=(4000, (n + 9) // 10))
@@ -100,7 +108,8 @@ def block_interval(difference, mask):
     valid = denominator > 0
     if not valid.any():
         return None
-    return np.quantile(numerator[valid] / denominator[valid], [.025, .975]).tolist()
+    tail = (1 - confidence) / 2
+    return np.quantile(numerator[valid] / denominator[valid], [tail, 1 - tail]).tolist()
 
 
 def compare(directory, output_dir, market, calendar_name, quotes, complete_only):
