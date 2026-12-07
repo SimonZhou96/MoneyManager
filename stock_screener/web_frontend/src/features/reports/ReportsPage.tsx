@@ -72,6 +72,11 @@ type IndexOutlookContent = {
   move5_pct: number
   atr_pct: number
   calendar_note?: string
+  ndx_premarket?: {
+    session: string; captured_at: string; checkpoint: string; previous_close: number
+    close_direction: '涨' | '跌' | '持平'; close_change_pct: number; close_signal: boolean
+  }
+  ndx_premarket_pending?: boolean
 }
 type DirectionRecall = { hits: number; count: number; accuracy_pct: number | null }
 type NewsTrialScore = {
@@ -225,6 +230,8 @@ function IndexOutlookReport({ content, outlook }: { content: ReportContent; outl
   const points = (value: number) => value.toLocaleString('zh-CN', { maximumFractionDigits: 2 }) + ' 点'
   const days = outlook.daily_forecasts
   const hasIndependentDirection = days?.some(day => day.direction_evidence !== undefined)
+  const premarket = outlook.ndx_premarket
+  const showNqColumn = Boolean(premarket || outlook.ndx_premarket_pending)
   const backtest = outlook.calibration
   const figures = [
     ['五日整体方向', outlook.direction],
@@ -239,20 +246,27 @@ function IndexOutlookReport({ content, outlook }: { content: ReportContent; outl
         <div className="table-wrap">
           <table aria-label="未来 5 个交易日预计点位">
             <thead><tr><th scope="col">交易日</th><th scope="col">{hasIndependentDirection ? '参考开盘' : '预计开盘'}</th>
-              <th scope="col">{hasIndependentDirection ? '参考收盘' : '预计收盘'}</th><th scope="col">日内涨跌</th></tr></thead>
+              <th scope="col">{hasIndependentDirection ? '参考收盘' : '预计收盘'}</th><th scope="col">日内涨跌</th>
+              {showNqColumn && <th scope="col">收盘相对昨收</th>}</tr></thead>
             <tbody>{days.map(day => <tr key={day.date}>
-              <td>{day.date}</td><td>{points(day.open)}</td><td>{points(day.close)}</td><td>{day.direction}</td>
+              <td>{day.date}{premarket?.session === day.date && ' · NQ 盘前'}</td>
+              <td>{points(day.open)}</td><td>{points(day.close)}</td><td>{day.direction}</td>
+              {showNqColumn && <td>{premarket?.session === day.date
+                ? `${premarket.close_direction} ${Math.abs(premarket.close_change_pct).toFixed(2)}%${premarket.close_signal ? '' : '（未达信号门槛）'}`
+                : '—'}</td>}
             </tr>)}</tbody>
           </table>
         </div>
+        {premarket && <p>首日 NQ 盘前预测以昨收 {points(premarket.previous_close)} 为基准，日内涨跌按预计收盘和预计开盘比较。</p>}
+        {outlook.ndx_premarket_pending && <p>首日 NQ 盘前快照尚不可用，当前显示日线参考点位。</p>}
         <p>{hasIndependentDirection
-          ? '日内方向指当天收盘相对开盘的涨跌，由单独的模型判断。点位是参考估计。验证证据不足时，方向显示为不明。'
+          ? `${premarket ? '其余交易日的日内方向' : '日内方向'}由单独的模型判断。点位是参考估计。验证证据不足时，方向显示为不明。`
           : '日内涨跌按当天预计收盘和预计开盘比较。'}</p>
         {hasIndependentDirection && <details>
           <summary>查看日内方向验证</summary>
           <ul>{days.map(({ date, direction_evidence: evidence }) => <li key={date}>{date} · {evidence
             ? `${evidence.method} · ${evidence.validation_sessions} 个验证日 · 平衡准确率 ${evidence.balanced_accuracy_pct.toFixed(1)}% · 上涨命中 ${directionRecall(evidence.direction_by_class.up)} · 下跌命中 ${directionRecall(evidence.direction_by_class.down)} · 单侧检验 p 值 ${evidence.p_value.toFixed(3)}`
-            : '验证样本不足'}</li>)}</ul>
+            : premarket?.session === date ? '按 NQ 盘前参考点位比较' : '验证样本不足'}</li>)}</ul>
         </details>}
       </> : <p>覆盖交易日 {outlook.sessions.join('、')}</p>}
       {outlook.calendar_note && <p>{outlook.calendar_note}</p>}

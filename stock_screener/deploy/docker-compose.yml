@@ -28,8 +28,10 @@ services:
       MYSQL_PORT: 3306
       REDIS_URL: redis://redis:6379/0
       ARTIFACT_DIR: /data/moneymanager/artifacts
+      NDX_FORWARD_FORECAST_DIR: /data/moneymanager/ndx-forward/forecasts
     volumes:
       - ${ARTIFACT_DIR:-/data/moneymanager/artifacts}:/data/moneymanager/artifacts
+      - ${NDX_FORWARD_FORECAST_HOST_DIR:-/data/moneymanager/ndx-forward-63a9981/forecasts}:/data/moneymanager/ndx-forward/forecasts:ro
     depends_on: [mysql, redis]
     networks: [moneymanager]
 
@@ -46,8 +48,10 @@ services:
       MYSQL_PORT: 3306
       REDIS_URL: redis://redis:6379/0
       ARTIFACT_DIR: /data/moneymanager/artifacts
+      NDX_FORWARD_FORECAST_DIR: /data/moneymanager/ndx-forward/forecasts
     volumes:
       - ${ARTIFACT_DIR:-/data/moneymanager/artifacts}:/data/moneymanager/artifacts
+      - ${NDX_FORWARD_FORECAST_HOST_DIR:-/data/moneymanager/ndx-forward-63a9981/forecasts}:/data/moneymanager/ndx-forward/forecasts:ro
     depends_on: [mysql, redis]
     networks: [moneymanager]
 

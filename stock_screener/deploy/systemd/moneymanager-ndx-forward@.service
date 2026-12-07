@@ -1,0 +1,12 @@
+[Unit]
+Description=MoneyManager NDX forward validation (%i)
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+ConditionPathExists=/data/moneymanager/ndx-forward-63a9981/ndx-frozen.joblib
+ConditionPathExists=/data/moneymanager/ndx-forward-63a9981/ndx-nq-only-frozen.joblib
+
+[Service]
+Type=oneshot
+TimeoutStartSec=10min
+ExecStart=/usr/bin/docker run --pull=never --rm --name moneymanager-ndx-forward-%i --read-only --tmpfs /tmp:rw,nosuid,nodev --cap-drop ALL --security-opt no-new-privileges --env PYTHONPATH=/app:/state/runner --env PYTHONDONTWRITEBYTECODE=1 --env PYTHONUNBUFFERED=1 --env OPENBLAS_NUM_THREADS=1 --env OMP_NUM_THREADS=1 --volume /data/moneymanager/ndx-forward-63a9981:/state --entrypoint python moneymanager/ndx-forward:63a9981-runtime /state/runner/ndx_forward_market_data.py --state /state %i

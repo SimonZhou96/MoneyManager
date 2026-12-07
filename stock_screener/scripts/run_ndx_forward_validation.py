@@ -16,12 +16,11 @@ import yfinance as yf
 
 from run_index_next_session_backtest import MARKETS, builders, daily_features
 from run_index_premarket_backtest import (
-    FORECASTS, block_interval, direction_stats, fit_correction, fit_residual_model,
+    FORECASTS, direction_stats, fit_correction,
     load_checkpoint, load_quotes, market_features,
 )
 
 SYMBOLS = {"SSE": "000001.SS", "HSI": "^HSI", "NDX": "^NDX"}
-FX = {"CNH": "CNH=X", "HKD": "HKD=X", "EURUSD": "EURUSD=X"}
 TRAIN_BEFORE = pd.Timestamp("2026-12-01")
 FIRST_FORWARD = pd.Timestamp("2026-12-07")
 CHECKPOINT = "63a9981"
@@ -29,8 +28,6 @@ NY = "America/New_York"
 NQ_API = "https://nasdaqbtc.abacusai.app/api/nq-data"
 MODEL_FILE = "ndx-frozen.joblib"
 NQ_MODEL_FILE = "ndx-nq-only-frozen.joblib"
-MIN_REVIEW_DOWNS = 50
-CLOSE_TARGETS = ("直接收盘", "分解收盘")
 
 
 def now():
@@ -63,7 +60,7 @@ def release_times(frames):
     return releases
 
 
-def freeze(state, daily_dir, vix_path, checkpoint_dir, quote_dir):
+def freeze(state, daily_dir, vix_path, checkpoint_dir):
     target = state / MODEL_FILE
     if target.exists():
         raise FileExistsError(target)
@@ -84,16 +81,14 @@ def freeze(state, daily_dir, vix_path, checkpoint_dir, quote_dir):
     train = data.loc[data.index < TRAIN_BEFORE]
     old_models = {key: builders[name]().fit(train, outcomes[key].loc[train.index] * 100)
                   for key, name in names.items()}
-    archived, returns, residuals, validation, _ = load_checkpoint(checkpoint_dir, "NDX")
-    features = market_features("XNYS", archived.index, load_quotes(quote_dir))
-    correction = fit_residual_model(features.loc[features.index < TRAIN_BEFORE], residuals)
+    archived, returns, _, validation, _ = load_checkpoint(checkpoint_dir, "NDX")
     check_dates = archived.index[archived.index >= TRAIN_BEFORE]
     original = {key: old_models[key].predict(data.loc[check_dates]) / 100 for key in names}
     original["分解收盘"] = original["开盘"] + original["日内"]
     for key in FORECASTS:
         np.testing.assert_allclose(original[key], returns.loc[check_dates, key], atol=1e-12)
     freeze_artifact(state, target, {"checkpoint": CHECKPOINT, "train_before": TRAIN_BEFORE,
-                                    "old": old_models, "correction": correction,
+                                    "old": old_models,
                                     "thresholds": returns.loc[validation].abs().median().to_dict()})
     print(f"Frozen {CHECKPOINT} with exclusive training cutoff {TRAIN_BEFORE.date()} at {target}")
 
@@ -127,15 +122,6 @@ def nq_bars(start, observed):
     candles = response.json()["candles"]
     index = pd.to_datetime([bar["time"] for bar in candles], unit="s", utc=True) + pd.Timedelta(minutes=1)
     return pd.Series([float(bar["close"]) for bar in candles], index=index, dtype=float).sort_index()
-
-
-def fx_bars(symbol):
-    raw = yf.Ticker(symbol).history(period="5d", interval="60m", auto_adjust=False, timeout=8)
-    if raw.empty:
-        raise ValueError(f"No hourly quotes for {symbol}")
-    series = raw.Close.dropna().copy()
-    series.index = series.index.tz_convert("UTC") + pd.Timedelta(hours=1)
-    return series.sort_index()
 
 
 def daily_input(day, cutoff, previous_day):
@@ -174,21 +160,15 @@ def publish_once(path, data, deadline=None):
 
 def collect_quotes(cal, previous, cutoff, observed):
     start = cal.session_close(previous) - pd.Timedelta(hours=2)
-    quotes, metadata = {}, {}
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        sources = {"NQ": pool.submit(nq_bars, start, observed)}
-        sources.update({key: pool.submit(fx_bars, symbol) for key, symbol in FX.items()})
-        for key, task in sources.items():
-            try:
-                data = task.result()
-                data = data.loc[(data.index < min(cutoff, observed)) & (data > 0)]
-                data = data.loc[~data.index.duplicated(keep="last")]
-                metadata[key] = {"latest_completed": data.index[-1].isoformat() if len(data) else None}
-            except Exception as exc:
-                data = pd.Series([], index=pd.DatetimeIndex([], tz="UTC"), dtype=float)
-                metadata[key] = {"latest_completed": None, "error": type(exc).__name__}
-            quotes[key] = data, pd.Timedelta(minutes=15 if key == "NQ" else 90)
-    return quotes, metadata
+    try:
+        data = nq_bars(start, observed)
+        data = data.loc[(data.index < min(cutoff, observed)) & (data > 0)]
+        data = data.loc[~data.index.duplicated(keep="last")]
+        metadata = {"latest_completed": data.index[-1].isoformat() if len(data) else None}
+    except (requests.RequestException, ValueError, TypeError, KeyError) as exc:
+        data = pd.Series([], index=pd.DatetimeIndex([], tz="UTC"), dtype=float)
+        metadata = {"latest_completed": None, "error": type(exc).__name__}
+    return {"NQ": (data, pd.Timedelta(minutes=15))}, {"NQ": metadata}
 
 
 def corrected_points(model, features, prior_close, old):
@@ -241,11 +221,6 @@ def capture(state, cal, smoke=False):
         raise TimeoutError("Missed the cutoff before requesting quotes")
     quotes, metadata = collect_quotes(cal, previous, cutoff, observed)
     intraday = market_features("XNYS", pd.DatetimeIndex([day]), quotes)
-    available = intraday.iloc[0].notna()
-    eligible = bool(available["NQ_since_cash_close"] and available.drop(labels=["NQ_since_cash_close", "NQ_recent"]).any())
-    corrected = None
-    if eligible:
-        corrected = corrected_points(artifact["correction"], intraday, prior_close, old)
     nq_only, nq_error = None, None
     try:
         nq_only = nq_forecast(state, artifact, intraday, prior_close, old)
@@ -258,15 +233,15 @@ def capture(state, cal, smoke=False):
            "yesterday": prior_close, "daily_context": context, "quote_sources": metadata,
            "features": {key: (float(value) if np.isfinite(value) else None) for key, value in intraday.iloc[0].items()},
            "old": {key: float(prior_close * np.exp(old[key])) for key in FORECASTS},
-           "enhanced": corrected, "nq_only": nq_only, "nq_only_error": nq_error,
+           "nq_only": nq_only, "nq_only_error": nq_error,
            "signal": {key: bool(abs(old[key]) >= artifact["thresholds"][key]) for key in FORECASTS}}
     if smoke:
-        print(json.dumps({"smoke": True, "eligible": eligible, "session": row["session"], "quote_sources": metadata}, ensure_ascii=False))
+        print(json.dumps({"smoke": True, "eligible": nq_only is not None, "session": row["session"], "quote_sources": metadata}, ensure_ascii=False))
         return
     if finished >= cutoff:
         raise TimeoutError(f"Cutoff {cutoff.isoformat()} passed before capture completed")
     saved = publish_once(path, row, deadline=cutoff)
-    print(f"{'Captured' if saved else 'Already captured'} {day.date()}, NQ+FX={eligible}, "
+    print(f"{'Captured' if saved else 'Already captured'} {day.date()}, "
           f"NQ-only={nq_only is not None}, {finished.isoformat()}")
     if nq_error:
         raise ValueError(f"Original forecast was preserved. NQ-only forecast failed: {nq_error}")
@@ -296,24 +271,24 @@ def score(state, cal):
         prior = forecast["yesterday"]
         actual = {"actual_open": float(observed.open), "actual_close": float(observed.close)}
         references = {"last_close": dict.fromkeys(FORECASTS, prior), "old": forecast["old"],
-                      "enhanced": forecast["enhanced"], "nq_only": forecast.get("nq_only")}
+                      "nq_only": forecast.get("nq_only")}
         errors = {
             version: {key: abs(points[key] - actual[field]) for key, field in FORECASTS.items()}
             for version, points in references.items() if points is not None
         }
         publish_once(score_path, {"session": forecast["session"], "scored_at": run_at.isoformat(),
                                  **actual, "absolute_point_errors": errors})
-    report(state, publish_decision=True)
+    report(state)
     if missing:
         raise ValueError(f"Missing closed NDX bars for {', '.join(missing)}; next score run can retry")
 
 
-def report(state, publish_decision=False):
+def report(state):
     pairs = []
     for path in sorted((state / "scores").glob("*.json")):
         forecast = json.loads((state / "forecasts" / path.name).read_text())
         pairs.append({**forecast, **json.loads(path.read_text())})
-    matched = [row for row in pairs if row["enhanced"] is not None]
+    matched = [row for row in pairs if row.get("nq_only") is not None]
     cal = xc.get_calendar("XNYS", start="2026-12-01", end="2029-12-31")
     expected = cal.schedule.loc[FIRST_FORWARD:, "open"] - pd.Timedelta(minutes=10) <= now()
     captured = len(list((state / "forecasts").glob("*.json")))
@@ -328,55 +303,12 @@ def report(state, publish_decision=False):
         print(key, json.dumps({"n": len(prior), "matched_signals": select,
                                "coverage": select / len(prior), "last_close_mae": float(np.abs(prior - actual).mean())},
                               ensure_ascii=False))
-        for version in ("old", "enhanced"):
+        for version in ("old", "nq_only"):
             forecast = np.array([row[version][key] for row in matched])
             scores = direction_stats(actual - prior, forecast - prior, eligible)
             print(version, json.dumps({"mae": float(np.abs(forecast - actual).mean()), "same_days": scores,
                                         "all_days": direction_stats(actual - prior, forecast - prior,
                                                                     np.ones(len(prior), dtype=bool))}, ensure_ascii=False))
-    compare_nq(state, [row for row in matched if row.get("nq_only") is not None], publish_decision)
-
-
-def compare_nq(state, rows, publish_decision):
-    print(f"NQ-only and NQ+FX paired sessions: {len(rows)}")
-    if not rows:
-        return
-    prior = np.array([row["yesterday"] for row in rows])
-    results = {}
-    for key, actual_field in FORECASTS.items():
-        actual = np.array([row[actual_field] for row in rows])
-        signal = np.array([row["signal"][key] for row in rows], dtype=bool)
-        down = signal & (actual < prior)
-        stats = {"sessions": len(rows), "signal_days": int(signal.sum()), "coverage": float(signal.mean()),
-                 "actual_down_signal_days": int(down.sum()), "last_close_mae": float(np.abs(actual - prior).mean())}
-        for version in ("old", "nq_only", "enhanced"):
-            forecast = np.array([row[version][key] for row in rows])
-            stats[version] = {"mae": float(np.abs(forecast - actual).mean()),
-                              **direction_stats(actual - prior, forecast - prior, signal)}
-        results[key] = stats
-        print("NQ_COMPARISON", key, json.dumps(stats, ensure_ascii=False))
-    if not all(results[key]["actual_down_signal_days"] >= MIN_REVIEW_DOWNS for key in CLOSE_TARGETS):
-        print(f"NQ final review pending: need {MIN_REVIEW_DOWNS} actual down days on each close signal set.")
-        return
-    verdict = {}
-    for key in CLOSE_TARGETS:
-        day_close = np.array([row["actual_close"] for row in rows])
-        n_down = np.array([row["nq_only"][key] < row["yesterday"] for row in rows], dtype=int)
-        both_down = np.array([row["enhanced"][key] < row["yesterday"] for row in rows], dtype=int)
-        down = (day_close < prior) & np.array([row["signal"][key] for row in rows], dtype=bool)
-        lo, hi = block_interval(n_down - both_down, down, confidence=.975)
-        verdict[key] = {"nq_minus_both_interval": [lo, hi],
-                        "leader": "nq_only" if lo > 0 else "enhanced" if hi < 0 else None}
-    leaders = {item["leader"] for item in verdict.values()}
-    winner = leaders.pop() if len(leaders) == 1 else None
-    decision_file = state / "nq-comparison-conclusion.json"
-    if decision_file.exists():
-        print(f"NQ final review preserved at {decision_file}")
-    elif publish_decision:
-        review = {"through_session": rows[-1]["session"], "winner": winner,
-                  "signal_day_review": verdict, "results_including_point_mae": results}
-        if publish_once(decision_file, review):
-            print("FINAL_CONCLUSION_READY", json.dumps(review, ensure_ascii=False))
 
 
 def main():
@@ -384,7 +316,7 @@ def main():
     parser.add_argument("--state", required=True, type=Path)
     tasks = parser.add_subparsers(dest="task", required=True)
     seed = tasks.add_parser("freeze")
-    for item in ("daily-dir", "vix", "checkpoint-dir", "quote-dir"):
+    for item in ("daily-dir", "vix", "checkpoint-dir"):
         seed.add_argument("--" + item, required=True, type=Path)
     nq_seed = tasks.add_parser("freeze-nq")
     for item in ("checkpoint-dir", "quote-dir"):
@@ -393,7 +325,7 @@ def main():
         tasks.add_parser(item)
     args = parser.parse_args()
     if args.task == "freeze":
-        freeze(args.state, args.daily_dir, args.vix, args.checkpoint_dir, args.quote_dir)
+        freeze(args.state, args.daily_dir, args.vix, args.checkpoint_dir)
     elif args.task == "freeze-nq":
         freeze_nq(args.state, args.checkpoint_dir, args.quote_dir)
     elif args.task == "report":

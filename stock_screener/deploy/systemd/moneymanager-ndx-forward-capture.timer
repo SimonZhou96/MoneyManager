@@ -1,0 +1,11 @@
+[Unit]
+Description=Capture NDX forward predictions before 09:20 New York time
+
+[Timer]
+OnCalendar=Mon..Fri *-*-* 09:13:00 America/New_York
+AccuracySec=1s
+Persistent=false
+Unit=moneymanager-ndx-forward@capture.service
+
+[Install]
+WantedBy=timers.target

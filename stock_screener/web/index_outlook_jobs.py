@@ -22,6 +22,7 @@ from .index_macro_news import market_news
 from .index_media_news import market_media_news
 from . import index_news_trial
 from .index_outlook import MODEL_VERSION, estimate, evaluate_previous_forecasts, session_dates, session_has_opened
+from .ndx_premarket import apply_ndx_premarket
 from .queue import enqueue_or_thread
 from .report_history import recent_report_context
 
@@ -247,6 +248,9 @@ def run_job(job_id):
         media_feed = market_media_news(market)
         trial = index_news_trial.capture(data["daily_forecasts"], feed, media_feed, datetime.now(timezone.utc)) \
             if symbol == index_news_trial.SYMBOL else None
+        nq_forecast = apply_ndx_premarket(data) if symbol == index_news_trial.SYMBOL else None
+        if symbol == index_news_trial.SYMBOL and not nq_forecast:
+            data["ndx_premarket_pending"] = True
         repository = MySqlReportRepository(db)
         previous_reports = recent_report_context(
             repository, "index_outlook", user_id, market, symbol, as_of,
@@ -266,6 +270,8 @@ def run_job(job_id):
         inputs = [MODEL_VERSION, history, sessions, feed, media_feed, previous_reports, values, system_prompt,
                   sentiment,
                   LLMProviderFactory.DEFAULT_KIMI_MODEL if values.get("KIMI_API_KEY") else None]
+        if nq_forecast:
+            inputs.append(nq_forecast)
         if trial:
             inputs.append({key: value for key, value in trial.items() if key != "cutoff_at"})
         fingerprint = sha256(json.dumps(

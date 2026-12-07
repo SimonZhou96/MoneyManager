@@ -1,0 +1,13 @@
+[Unit]
+Description=Score NDX forward predictions against the official close
+
+[Timer]
+OnCalendar=Mon..Fri *-*-* 13:25:00 America/New_York
+OnCalendar=Mon..Fri *-*-* 16:25:00 America/New_York
+OnCalendar=Mon..Fri *-*-* 16:45:00 America/New_York
+AccuracySec=1s
+Persistent=true
+Unit=moneymanager-ndx-forward@score.service
+
+[Install]
+WantedBy=timers.target
