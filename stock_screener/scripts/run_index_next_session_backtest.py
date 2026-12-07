@@ -15,6 +15,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--daily-dir", type=Path, required=True, help="Directory with SSE.json, HSI.json and NDX.json")
 parser.add_argument("--vix", type=Path, required=True, help="VIX close CSV with Date and Close columns")
 parser.add_argument("--output-dir", type=Path, required=True, help="Directory for per-index predictions")
+parser.add_argument("--include-validation", action="store_true", help="Export the 2023–2024 forecasts used for selection")
 args = parser.parse_args()
 args.output_dir.mkdir(parents=True, exist_ok=True)
 VAL_START = pd.Timestamp("2023-01-01")
@@ -175,3 +176,9 @@ for name, frame in frames.items():
                           "threshold":threshold, "majority":majority_coverage, "majority_side":score_baseline_direction,
                           "year":year_details}, ensure_ascii=False), flush=True)
     result.to_csv(args.output_dir / f"{name}-predictions.csv")
+    if args.include_validation:
+        dev = pd.DataFrame({"yesterday": previous.loc[validation], "actual_open": frame.open.loc[validation],
+                            "actual_close": frame.close.loc[validation]}, index=validation)
+        for field, returns in model_scores.items():
+            dev[field] = points(validation, returns.loc[validation])
+        dev.to_csv(args.output_dir / f"{name}-validation.csv")
