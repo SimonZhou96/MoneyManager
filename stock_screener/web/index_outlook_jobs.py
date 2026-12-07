@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 
 from account_provider_config import account_provider_context, load_account_provider_values
 from db import MarketDatabase
+from market_sentiment import SENTIMENT_GUIDANCE, market_sentiment_snapshot, sentiment_context
 from potential_analysis.macro_timeseries import MacroCache
 from report_store import MySqlReportRepository
 from signal_analysis.factories import LLMProviderFactory
@@ -122,7 +123,8 @@ def _explanation_prompt():
     )
 
 
-def _explain(user_id, values, data, bars, official_feed, media_feed, system_prompt, previous_reports=(), trial=None):
+def _explain(user_id, values, data, bars, official_feed, media_feed, system_prompt, previous_reports=(), trial=None,
+             *, market_sentiment=None):
     if not system_prompt:
         return "", "报告写作或回测技能暂不可用", ""
     provider = None
@@ -149,7 +151,7 @@ def _explain(user_id, values, data, bars, official_feed, media_feed, system_prom
                     "\n试验字段只判断 next_session_news_trial.session 的日内方向，"
                     "比较该交易日预计收盘相对开盘；前收至开盘的跳空不算日内涨跌。"
                     "从 baseline_direction 出发，允许参考近期日线，但新增新闻证据仅限该试验 news 数组。"
-                    "禁止用周报的其他新闻、旧报告或标题以外的推测作为证据。"
+                    "禁止用周报的其他新闻、旧报告、市场情绪指标或标题以外的推测作为试验证据。"
                     "news_direction 填涨、跌或持平，news_reason 写简短依据，news_ids 列实际引用的消息 ID。"
                     "消息不足或只影响跳空时沿用基线，可返回空 ID 列表。有改判就必须引用有效 ID。"
                     "原结论、五日预测和点位保持既有口径。"
@@ -160,12 +162,13 @@ def _explain(user_id, values, data, bars, official_feed, media_feed, system_prom
                 + "没有历史回测时 review 填空字符串。用户输入的 output_format 指明返回结构。"
             )
             response = provider.complete_json(
-                system_prompt=system_prompt,
+                system_prompt=system_prompt + "\n" + SENTIMENT_GUIDANCE,
                 user_prompt=json.dumps({
                     "estimate": data,
                     "recent_daily_ohlc": recent_bars,
                     "official_news": official_feed,
                     "media_news": media_feed,
+                    "market_sentiment": market_sentiment,
                     "previous_reports": previous_reports,
                     **experiment,
                     "output_format": output_format,
@@ -257,7 +260,9 @@ def run_job(job_id):
         except (OSError, ValueError):
             logger.exception("Index outlook report style skill unavailable")
             system_prompt = ""
+        sentiment = sentiment_context(market, market_sentiment_snapshot()) if system_prompt else None
         inputs = [MODEL_VERSION, history, sessions, feed, media_feed, previous_reports, values, system_prompt,
+                  sentiment,
                   LLMProviderFactory.DEFAULT_KIMI_MODEL if values.get("KIMI_API_KEY") else None]
         if trial:
             inputs.append({key: value for key, value in trial.items() if key != "cutoff_at"})
@@ -279,6 +284,7 @@ def run_job(job_id):
 
         explanation, ai_note, ai_model = _explain(
             user_id, values, data, bars, feed, media_feed, system_prompt, previous_reports, trial,
+            market_sentiment=sentiment,
         )
         if trial:
             try:
@@ -300,6 +306,7 @@ def run_job(job_id):
             "content": {"schema_version": 1, "index_outlook": data, "explanation": explanation,
                         "ai_note": ai_note, "ai_model": ai_model, "news": feed["items"],
                         "unavailable_sources": feed["unavailable_sources"], "media_news": media_feed,
+                        "market_sentiment": sentiment,
                         "previous_reports": previous_reports,
                         **({"index_news_trial": trial} if trial else {})},
         }

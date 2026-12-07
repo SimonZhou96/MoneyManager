@@ -32,7 +32,7 @@ DEFAULT_ANALYSIS_PROFILE = "default"
 
 def selection_cache_profile(profile: str) -> str:
     """Version model judgements without discarding reusable company-news caches."""
-    return "no_main_force_v1:" + hashlib.sha256(profile.encode()).hexdigest()[:32]
+    return "market_sentiment_v1:" + hashlib.sha256(profile.encode()).hexdigest()[:32]
 
 
 def env_flag(name: str, default: bool) -> bool:

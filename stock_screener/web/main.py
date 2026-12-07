@@ -22,6 +22,7 @@ from db import MarketDatabase
 from custom_list import CustomListCodeParser, CustomListJobService, CustomListScreeningRunner
 from feishu_notifier import send_screening_result
 from market import market_label, normalize_market
+from market_sentiment import market_sentiment_snapshot, sentiment_context
 from rule_engine import RuleRepository
 from stock_pool import CANONICAL_POOL_TYPES, normalize_pool_types, pool_scope_from_types
 from task_reports import notify_task_report, publish_task_report
@@ -117,6 +118,12 @@ app.include_router(sectors_router, dependencies=_account_provider_dependencies)
 app.include_router(stock_terminal_router, dependencies=_account_provider_dependencies)
 app.include_router(provider_settings_router)
 app.include_router(topology_router, dependencies=_optional_account_provider_dependencies)
+
+
+@app.get("/api/market-sentiment", dependencies=[Depends(require_user)])
+def global_market_sentiment():
+    return {"observations": market_sentiment_snapshot()}
+
 
 SCREENING_RESULT_SCORE_FIELDS = ("technical_score", "macro_score", "final_score", "score_details")
 
@@ -477,6 +484,7 @@ def _run_single_stock_web_job(run_id: str, generate_report: bool = False) -> Non
                 "recent_ohlc": recent_ohlc,
                 "official_news": official_news,
                 "media_news": media_news,
+                "market_sentiment": sentiment_context(market, market_sentiment_snapshot()),
                 "screening_passed": passed,
             }
             if not all_records:

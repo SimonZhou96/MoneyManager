@@ -19,10 +19,13 @@ class StockTerminalService:
         repository,
         providers: Iterable[StockTerminalProvider],
         now: Optional[Callable[[], datetime]] = None,
+        *,
+        kline_cache=None,
     ):
         self.repository = repository
         self.providers = list(providers)
         self.now = now or (lambda: datetime.now(timezone.utc))
+        self.kline_cache = kline_cache
 
     def get_summary(self, market: str, code: str) -> dict:
         current = self.now()
@@ -94,22 +97,33 @@ class StockTerminalService:
 
     def get_klines(self, market: str, code: str, timeframe: str, limit: int = 500,
                    before: Optional[datetime] = None) -> dict:
-        current = self.now()
-        try:
-            fresh, provider = self._fetch_first(
+        def load():
+            fetched_at = self.now()
+            rows, provider = self._fetch_first(
                 lambda item: item.fetch_klines(market, code, timeframe, limit)
             )
+            return {"rows": rows, "source": self._last_provider_name(provider), "fetched_at": fetched_at}
+
+        try:
+            if self.kline_cache is None:
+                payload, cached = load(), False
+            else:
+                payload, cached = self.kline_cache.get(
+                    ("stock", market, code), (timeframe, limit), load,
+                    ttl=lambda data: 60 if data["rows"] else 0,
+                )
         except RuntimeError as exc:
             return self._series_error_payload(
                 market, code, [], "kline", BlockStatus("empty", source="live"), exc, timeframe=timeframe,
             )
 
+        fresh = payload["rows"]
         if before is not None:
             fresh = [row for row in fresh if row.at < before]
             fresh = fresh[-limit:]
-        source = self._last_provider_name(provider)
-        fresh_status = BlockStatus("fresh", source=source, fetched_at=current)
-        return self._series_payload(market, code, fresh, "kline", fresh_status, timeframe=timeframe)
+        status = BlockStatus("cached" if cached else "fresh", source=payload["source"],
+                             fetched_at=payload["fetched_at"])
+        return self._series_payload(market, code, fresh, "kline", status, timeframe=timeframe)
 
     def get_minute(self, market: str, code: str) -> dict:
         current = self.now()

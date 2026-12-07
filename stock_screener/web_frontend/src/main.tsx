@@ -5,6 +5,7 @@ import { json } from '@codemirror/lang-json'
 import { api } from './api'
 import { IndexAnalysisPage } from './features/marketAnalysis/IndexAnalysisPage'
 import { MarketNews } from './features/marketAnalysis/components/IndexMacroNews'
+import { MarketSentiment } from './features/marketAnalysis/components/MarketSentiment'
 import { StockTerminalPanel, type StockTerminalRow } from './features/stockTerminal/StockTerminalPanel'
 import { KlineChart } from './features/marketAnalysis/components/KlineChart'
 import { RuleChainEditor } from './features/ruleEditor/RuleChainEditor'
@@ -641,6 +642,7 @@ function ScreeningApp({ user, onLogout }: { user: User; onLogout: () => void }) 
         />}
         {page === 'analysis' && <>
           <h1>市场分析</h1>
+          <MarketSentiment />
           <div className="toolbar segmented" role="group" aria-label="选择标的类型">
             <button type="button" className={instrumentType === 'index' ? 'selected' : undefined}
               aria-pressed={instrumentType === 'index'} onClick={() => chooseInstrumentType('index')}>指数</button>

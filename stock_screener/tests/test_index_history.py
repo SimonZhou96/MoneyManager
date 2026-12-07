@@ -4,9 +4,9 @@ from unittest.mock import patch
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from potential_analysis.macro_timeseries import MacroCache
 from web import indices
 from web.auth import require_user
+from web.kline_cache import KlineLRU
 
 
 class IndexHistoryTests(TestCase):
@@ -58,13 +58,19 @@ class IndexHistoryTests(TestCase):
 
         with (
             TestClient(app) as client,
-            patch.object(indices, "cache", MacroCache()),
+            patch.object(indices, "chart_kline_cache", KlineLRU()),
             patch.object(indices, "session_dates", return_value=("2026-12-04", [], "XNYS")),
             patch.object(indices, "load_bars", side_effect=source),
         ):
             url = "/api/indices/%5ENDX"
-            self.assertEqual(client.get(url).status_code, 503)
+            latest = client.get(url)
+            self.assertEqual(latest.status_code, 503)
+            self.assertEqual(latest.headers["X-Kline-Cache"], "MISS")
             historical = client.get(url, params={"previous_session": "true"})
             self.assertEqual(historical.status_code, 200)
+            self.assertEqual(historical.headers["X-Kline-Cache"], "MISS")
             self.assertEqual(historical.json()["rows"], [previous])
-            self.assertEqual(client.get(url).status_code, 503)
+            self.assertEqual(client.get(url, params={"previous_session": "true"}).headers["X-Kline-Cache"], "HIT")
+            latest = client.get(url)
+            self.assertEqual(latest.status_code, 503)
+            self.assertEqual(latest.headers["X-Kline-Cache"], "HIT")

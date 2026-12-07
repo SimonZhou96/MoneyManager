@@ -1,0 +1,41 @@
+.market-sentiment h2,
+.market-sentiment h3,
+.market-sentiment p {
+  margin: 0;
+}
+
+.market-sentiment h2 { margin-bottom: 16px; }
+.market-sentiment > p:last-child { margin-top: 12px; }
+
+.sentiment-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 24px;
+}
+
+.sentiment-chart { min-width: 0; }
+.sentiment-chart h3 { margin-bottom: 4px; font-size: 16px; }
+.sentiment-meta { display: block; color: #aea697; font-size: 12px; }
+
+.sentiment-bars {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sentiment-row {
+  display: grid;
+  grid-template-columns: minmax(94px, 1fr) minmax(22px, 1.4fr) max-content;
+  align-items: center;
+  gap: 10px;
+}
+
+.sentiment-row strong { display: block; font-size: 13px; }
+.sentiment-track { display: block; height: 8px; background: #263241; border-radius: 3px; }
+.sentiment-track span { display: block; height: 100%; background: #68a6de; border-radius: inherit; }
+.sentiment-greed .sentiment-track span { background: #c9a84c; }
+.sentiment-value { min-width: 70px; text-align: right; font-variant-numeric: tabular-nums; }
+.sentiment-value a { text-underline-offset: 3px; }
+.sentiment-scale { display: flex; justify-content: space-between; gap: 4px; font-variant-numeric: tabular-nums; }

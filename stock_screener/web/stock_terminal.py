@@ -13,6 +13,7 @@ from timeframe import parse_timeframe
 
 from .auth import CurrentUser, get_db, require_user
 from .business import BusinessError
+from .kline_cache import chart_kline_cache
 from .single_stock import normalize_stock_code
 
 
@@ -21,7 +22,7 @@ router = APIRouter(prefix="/api/stock-terminal", tags=["stock-terminal"])
 
 def get_stock_terminal_service(db=Depends(get_db)) -> StockTerminalService:
     repository = MySqlStockTerminalRepository(db)
-    return StockTerminalService(repository, build_stock_terminal_providers(db=db))
+    return StockTerminalService(repository, build_stock_terminal_providers(db=db), kline_cache=chart_kline_cache)
 
 
 @router.get("/{market}/{code}/summary")

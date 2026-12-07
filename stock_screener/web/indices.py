@@ -9,11 +9,11 @@ from zoneinfo import ZoneInfo
 import requests
 import exchange_calendars as calendars
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.responses import JSONResponse
 
-from potential_analysis.macro_timeseries import MacroCache
 from .auth import CurrentUser, get_db, require_user
+from .kline_cache import chart_kline_cache
 from .index_outlook_jobs import latest_job, submit_job
 from .index_outlook import session_dates
 from .index_macro_news import market_news
@@ -21,7 +21,6 @@ from .index_media_news import market_media_news
 
 router = APIRouter(prefix="/api/indices", tags=["indices"], dependencies=[Depends(require_user)])
 market_news_router = APIRouter(prefix="/api/market-news", tags=["market-news"], dependencies=[Depends(require_user)])
-cache = MacroCache()
 logger = logging.getLogger(__name__)
 # Each upstream has its own pool so stalled calls cannot fill another source's slots.
 SINA_TIMEOUT = 10
@@ -320,7 +319,7 @@ def load_bars(symbol, period="2y", *, through=None):
 
 
 @router.get("/{symbol}")
-def index_history(symbol: str, previous_session: bool = False):
+def index_history(symbol: str, response: Response, previous_session: bool = False):
     if symbol not in INDICES:
         raise HTTPException(404, "未知指数")
     _, zone, cutoff, _ = INDICES[symbol]
@@ -331,21 +330,33 @@ def index_history(symbol: str, previous_session: bool = False):
     # Cache only completed sessions. Refresh across the closing cutoff even when
     # a request earlier in the day already populated the six-hour cache.
     def completed():
-        rows, source = load_bars(symbol, through=through)
+        try:
+            rows, source = load_bars(symbol, through=through)
+        except ValueError:
+            rows, source = [], ""
         return {"rows": rows, "source": source}
 
     try:
-        payload = cache.get((symbol, through), completed)
+        payload, cached = chart_kline_cache.get(
+            ("index", symbol), through, completed, ttl=lambda data: 21600 if data["rows"] else 60,
+        )
     except Exception:
+        logger.exception("Index chart cache lookup failed for %s", symbol)
+        payload = {"rows": []}
+        cached = False
+    cache_state = "HIT" if cached else "MISS"
+    cache_headers = {"X-Kline-Cache": cache_state, "Server-Timing": f'kline-cache;desc="{cache_state}"'}
+    rows = payload["rows"]
+    if not rows:
         return JSONResponse(
             status_code=503,
+            headers=cache_headers,
             content={
                 "ok": False,
                 "error_code": "INDEX_HISTORY_UNAVAILABLE",
                 "message": "所有可用行情源均未返回完整指数日线，请稍后重试",
             },
         )
-    rows = payload["rows"]
     closes = [r["close"] for r in rows]
     signal, momentum = "数据不足", None
     if len(closes) >= 127:
@@ -357,6 +368,7 @@ def index_history(symbol: str, previous_session: bool = False):
             signal = "上升趋势"
         elif price < fast < slow and momentum < 0:
             signal = "下降趋势"
+    response.headers.update(cache_headers)
     return {"symbol": symbol, "rows": rows, "momentum": momentum, "signal": signal, "source": payload["source"]}
 
 
