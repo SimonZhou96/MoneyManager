@@ -10,6 +10,7 @@ import { StockTerminalPanel, type StockTerminalRow } from './features/stockTermi
 import { KlineChart } from './features/marketAnalysis/components/KlineChart'
 import { RuleChainEditor } from './features/ruleEditor/RuleChainEditor'
 import { ReportsPage } from './features/reports/ReportsPage'
+import { PublishedForecasts } from './features/marketAnalysis/components/PublishedForecasts'
 import { ProviderSettingsPage } from './features/providerSettings/ProviderSettingsPage'
 import type { ExpressionNode } from './features/ruleEditor/types'
 import {
@@ -642,6 +643,7 @@ function ScreeningApp({ user, onLogout }: { user: User; onLogout: () => void }) 
         />}
         {page === 'analysis' && <>
           <h1>市场分析</h1>
+          <PublishedForecasts />
           <MarketSentiment />
           <div className="toolbar segmented" role="group" aria-label="选择标的类型">
             <button type="button" className={instrumentType === 'index' ? 'selected' : undefined}

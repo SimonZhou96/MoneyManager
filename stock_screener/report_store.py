@@ -20,6 +20,7 @@ _REPORT_COLUMNS = (
     "names_json", "passed_count", "generated_at", "task_date", "timeframe", "chain_key",
     "content_json", "content_text", "search_tokens", "revision",
 )
+PUBLISHED_INDEX_FORECAST = "published_index_forecast"
 
 
 class ReportTextAnalyzer:
@@ -92,10 +93,10 @@ class MySqlReportRepository:
 
     @staticmethod
     def _visibility(user_id):
-        return """(task_type <> 'index_outlook' OR EXISTS (
+        return """(task_type <> 'index_outlook' OR chain_key=%s OR EXISTS (
             SELECT 1 FROM index_outlook_jobs
             WHERE job_id=screening_reports.task_id AND user_id=%s AND status='succeeded'
-        ))""", [user_id]
+        ))""", [PUBLISHED_INDEX_FORECAST, user_id]
 
     def get(self, report_id: str, *, user_id=None) -> dict | None:
         visibility, params = self._visibility(user_id)
@@ -167,7 +168,10 @@ class MySqlReportRepository:
                 JOIN screening_reports r ON r.report_id=j.report_id COLLATE utf8mb4_0900_ai_ci
                 WHERE j.user_id=%s AND j.symbol=%s AND j.status='succeeded'
                   AND JSON_UNQUOTE(JSON_EXTRACT(r.content_json, '$.index_news_trial.version'))=%s
-                  AND JSON_UNQUOTE(JSON_EXTRACT(r.content_json, '$.index_outlook.method_version'))=%s
+                  AND COALESCE(
+                      JSON_UNQUOTE(JSON_EXTRACT(r.content_json, '$.index_news_trial.baseline_method_version')),
+                      JSON_UNQUOTE(JSON_EXTRACT(r.content_json, '$.index_outlook.method_version'))
+                  )=%s
                   AND JSON_UNQUOTE(JSON_EXTRACT(r.content_json, '$.index_news_trial.adjusted.direction'))
                       IN ('涨','跌','持平')
                 ORDER BY r.generated_at, r.report_id
