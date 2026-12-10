@@ -20,9 +20,9 @@ def csv(path):
     return pd.read_csv(path, dtype={"code": str, "index_code": str, "symbol": str})
 
 
-def adjusted_a(bars, market_root):
+def adjusted_a(bars, market_root, end=END):
     factors = pd.read_parquet(market_root / "baostock_adjustment_factors.parquet")
-    factors = factors.loc[factors.ex_date.le(END)].sort_values(["ex_date", "code"])
+    factors = factors.loc[factors.ex_date.le(end)].sort_values(["ex_date", "code"])
     if factors.duplicated(["code", "ex_date"]).any() or not factors.back_factor.gt(0).all():
         raise ValueError("BaoStock 复权因子非正或生效键重复")
     terminal = factors.groupby("code").back_factor.last()
@@ -69,10 +69,10 @@ def known_hk_membership(market_root):
     return blocks[MEMBERSHIP]
 
 
-def read_inputs(market, backfill, prior):
+def read_inputs(market, backfill, prior, end=END):
     market_root = backfill / market
     sourced = pd.read_parquet(market_root / "bars.parquet")
-    sourced = sourced.loc[sourced.date.between(START, END)]
+    sourced = sourced.loc[sourced.date.between(START, end)]
     universe = csv(market_root / "universe.csv")
     if market == "A":
         securities = csv(market_root / "security_master.csv").rename(columns={"symbol": "code"})
@@ -86,7 +86,7 @@ def read_inputs(market, backfill, prior):
         last = membership.delist_date + pd.Timedelta(days=1)
         membership["effective_to"] = membership.effective_to.where(last.isna() | membership.effective_to.le(last), last)
         membership = membership.loc[membership.effective_to.gt(membership.effective_from), MEMBERSHIP]
-        prepared = adjusted_a(sourced, market_root)
+        prepared = adjusted_a(sourced, market_root, end)
     elif market == "HK":
         membership = known_hk_membership(market_root)
         prepared = consistent_adjusted(sourced)

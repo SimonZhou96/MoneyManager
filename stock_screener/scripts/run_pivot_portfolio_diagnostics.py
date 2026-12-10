@@ -17,6 +17,10 @@ PERIODS = {"weekly": 52, "fortnightly": 26, "monthly": 12}
 HK_CANDIDATES = ("buffer", "fortnightly", "monthly", "top10pct", "top20pct", "cost_gate", "exclude_bottom")
 
 
+def exclude_bottom(_date, rank, _units):
+    return rank[:len(rank) - len(rank) // 5]
+
+
 def quintiles(frame):
     ranks = frame.groupby("date").score.rank(method="average", pct=True)
     return (np.ceil(ranks * 5) - 1).clip(0, 4).astype(int)
@@ -152,7 +156,7 @@ def evaluate(market, root, caps_dir):
             "top10pct": ("weekly", test_scores, None, lambda _, rank, __: rank[:int(np.ceil(len(rank) * .1))]),
             "top20pct": ("weekly", test_scores, None, lambda _, rank, __: rank[:int(np.ceil(len(rank) * .2))]),
             "cost_gate": ("weekly", test_scores, None, cost_gate(expected, sum(FEES[market]))),
-            "exclude_bottom": ("weekly", test_scores, None, lambda _, rank, __: rank[:len(rank) - len(rank)//5]),
+            "exclude_bottom": ("weekly", test_scores, None, exclude_bottom),
         }
         for cadence, horizon in [("fortnightly", 10), ("monthly", 20)]:
             scored, selected, _ = score_horizon(features, fields, sessions, horizon)
