@@ -1,0 +1,11 @@
+[Unit]
+Description=Audit published MoneyManager HAR index forecasts
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+TimeoutStartSec=180s
+EnvironmentFile=-/etc/moneymanager/index-audit.env
+StandardInput=file:/usr/local/lib/moneymanager/weekly_index_forward_audit.py
+ExecStart=/usr/bin/docker exec -i -e FEISHU_WEBHOOK_URL -e PYTHONDONTWRITEBYTECODE=1 deploy-web-worker-1 python - --output /data/moneymanager/artifacts/index-forward-audit --notify

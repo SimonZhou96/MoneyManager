@@ -49,3 +49,18 @@ docker compose -f docker-compose.yml down
 
 Docker 配置特意不带 Podman 的 `:Z` SELinux 挂载标记；若改回 Podman，请使用
 `podman-compose.yml` 和 [README.md](README.md)。
+
+### 指数 HAR 前向周审计
+
+在 ECS 的部署副本中，从 `stock_screener/` 安装审计脚本和两个 systemd 单元。服务通过标准输入在现有 worker 容器内执行，使用容器中已部署的前向审计模块。
+
+```sh
+install -D -m 0644 scripts/weekly_index_forward_audit.py /usr/local/lib/moneymanager/weekly_index_forward_audit.py
+install -m 0644 deploy/systemd/moneymanager-index-audit.{service,timer} /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now moneymanager-index-audit.timer
+systemctl start moneymanager-index-audit.service
+journalctl -u moneymanager-index-audit.service -n 30 --no-pager
+```
+
+每周一北京时间 10:00 触发，结果保存在 `/data/moneymanager/artifacts/index-forward-audit/`。飞书投递使用 ECS 上权限为 `0600` 的 `/etc/moneymanager/index-audit.env` 中的 `FEISHU_WEBHOOK_URL`。缺少配置时服务照常生成产物并在日志里列出原因。
