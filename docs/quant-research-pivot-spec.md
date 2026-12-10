@@ -615,3 +615,7 @@ python -m scripts.run_csi1000_exclusion \
   --database data/research/constituents/2026-12-10-backfill/raw/ashare_pit.duckdb \
   --output "$folder/replay-june-corrected"
 ```
+
+## 12. 研究台账
+
+全部研究思路、数据集、收益结果和原因分析的汇总登记在[量化研究台账](quant-research-ledger.md)。新思路开跑前先在台账登记，跑完后回填结果。

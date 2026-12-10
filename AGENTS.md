@@ -433,3 +433,22 @@ pass/fail.
 - For market research and online analysis verification, include A shares,
   Hong Kong and US in the same verification report. Record the result, sample
   and any data blocker per market.
+
+# Quant Research Ledger
+
+- Register every quant research idea in the
+  [Quant Research Ledger](docs/quant-research-ledger.md). This applies to
+  every session and to every idea, including ones that fail or are dropped.
+- Before running an idea, add it to the pending table with an ID, the
+  hypothesis, the planned datasets and the pass condition.
+- After running it, move it to the completed table. Record the datasets, the
+  evaluation period, the returns and metrics, whether it passed, and the cause
+  analysis. Link the spec section that holds the details.
+- Register each new dataset in the dataset table with its source, location,
+  coverage and known gaps before using it.
+- Mark derived numbers as estimates and name the artifact still needed to
+  verify them. Mark results from a period that was already inspected, and note
+  when a holdout period has been used.
+- Keep the detailed method and acceptance rules in the delivery spec. The
+  ledger holds the summary and must be updated in the same change set as the
+  result.
