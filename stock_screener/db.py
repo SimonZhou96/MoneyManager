@@ -3440,6 +3440,12 @@ class MarketDatabase:
     # Option Lab
     # ------------------------------------------------------------------
 
+    def init_earnings_events_schema(self) -> None:
+        """Create the research disclosure table on explicit import."""
+        sql_path = Path(__file__).parent / "sql" / "023_earnings_events.sql"
+        with self.conn.cursor() as cursor:
+            cursor.execute(sql_path.read_text(encoding="utf-8"))
+
     def init_quant_lab_schema(self) -> None:
         schema_path = Path(__file__).parent / "sql" / "014_quant_lab.sql"
         sql_text = schema_path.read_text(encoding="utf-8")

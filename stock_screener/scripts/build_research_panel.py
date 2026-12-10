@@ -16,7 +16,12 @@ MARKET_CALENDARS = {"A": "XSHG", "US": "XNYS", "HK": "XHKG"}
 
 
 def run(market, bars_path, universe_path, market_source, output_dir, start, membership_path=None):
-    raw = pd.read_csv(bars_path, dtype={"code": str})
+    if bars_path.suffix == ".parquet":
+        raw = pd.read_parquet(bars_path)
+        if "code" in raw:
+            raw["code"] = raw.code.astype("string")
+    else:
+        raw = pd.read_csv(bars_path, dtype={"code": str})
     snapshot = pd.read_csv(universe_path, dtype={"code": str})
     if not {"date", "code", *BAR_FIELDS}.issubset(raw.columns) or "code" not in snapshot:
         raise ValueError("快照缺少必填列")
@@ -68,7 +73,7 @@ def run(market, bars_path, universe_path, market_source, output_dir, start, memb
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--market", choices=MARKET_CALENDARS, required=True)
-    parser.add_argument("--bars", type=Path, required=True)
+    parser.add_argument("--bars", type=Path, required=True, help="OHLCV CSV 或 Parquet")
     parser.add_argument("--universe", type=Path, required=True)
     parser.add_argument("--membership", type=Path)
     parser.add_argument("--source", required=True)

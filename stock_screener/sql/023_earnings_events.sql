@@ -1,0 +1,22 @@
+CREATE TABLE IF NOT EXISTS earnings_events (
+    market VARCHAR(8) NOT NULL,
+    code VARCHAR(32) NOT NULL,
+    period_end DATE NOT NULL,
+    event_type VARCHAR(16) NOT NULL,
+    announce_date DATE NOT NULL,
+    announced_at DATETIME(6) NULL,
+    announce_session VARCHAR(16) NOT NULL DEFAULT 'unknown',
+    profit DECIMAL(30, 8) NULL,
+    forecast_low DECIMAL(30, 8) NULL,
+    forecast_high DECIMAL(30, 8) NULL,
+    forecast_type VARCHAR(32) NULL,
+    actual_eps DECIMAL(24, 10) NULL,
+    estimate_eps DECIMAL(24, 10) NULL,
+    estimate_at DATETIME(6) NULL,
+    eps_basis VARCHAR(32) NULL,
+    point_in_time BOOLEAN NOT NULL DEFAULT FALSE,
+    source VARCHAR(255) NOT NULL,
+    retrieved_at DATETIME(6) NOT NULL,
+    PRIMARY KEY (market, code, period_end, event_type),
+    KEY idx_earnings_market_date (market, announce_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

@@ -6,7 +6,7 @@ from pathlib import Path
 import exchange_calendars as calendars
 import pandas as pd
 
-from research.xsection_portfolio import FEES, simulate, summarize_portfolio
+from research.xsection_portfolio import FEES, prepare_prices, simulate, summarize_portfolio
 from scripts.build_research_panel import MARKET_CALENDARS
 
 FEE_MULTIPLIERS = (0., .5, 1., 2., 4.)
@@ -27,11 +27,13 @@ def break_even(sweep, fees):
 def cost_diagnostics(bars, predictions, sessions, market):
     sweeps = {name: [] for name in CANDIDATES}
     weekly = {}
+    prices = prepare_prices(bars, sessions, market)
     for multiplier in FEE_MULTIPLIERS:
         rates = tuple(multiplier * fee for fee in FEES[market])
-        broad = simulate(bars, predictions, sessions, market, top_n=None, fees=rates)
+        broad = simulate(bars, predictions, sessions, market, top_n=None, fees=rates, prepared_prices=prices)
         for name, retain_rank in CANDIDATES.items():
-            ranked = simulate(bars, predictions, sessions, market, top_n=30, retain_rank=retain_rank, fees=rates)
+            ranked = simulate(bars, predictions, sessions, market, top_n=30, retain_rank=retain_rank, fees=rates,
+                              prepared_prices=prices)
             result = summarize_portfolio(ranked, broad)
             excess = result["strategy"]["total_return"] - result["baseline"]["total_return"]
             sweeps[name].append({"fee_multiplier": multiplier, "excess_return": excess, **result})

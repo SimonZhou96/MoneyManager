@@ -69,3 +69,71 @@ def clustered_spread(rows, field):
             result["t_stat"] = float(spread / se)
             result["p_value"] = float(2 * student_t.sf(abs(spread / se), clusters - 1))
     return result
+
+
+def quarterly_surprises(events):
+    """Score original filings with same-day prior-quarter updates excluded."""
+    rows = []
+    for _, issuer in events.loc[events.event_type.eq("report")].groupby("code"):
+        history = {}
+        for day, announced in issuer.sort_values("announce_date").groupby("announce_date"):
+            pending = {}
+            for row in announced.itertuples(index=False):
+                if pd.isna(row.profit) or pd.isna(row.period_end):
+                    continue
+                quarter = row.period_end.to_period("Q").ordinal
+
+                def quarterly(period):
+                    if period not in history:
+                        return np.nan
+                    value = history[period]
+                    return value if period % 4 == 0 else value - history.get(period - 1, np.nan)
+
+                if quarter not in history:
+                    current = row.profit if quarter % 4 == 0 else row.profit - history.get(quarter - 1, np.nan)
+                    changes = [quarterly(quarter - lag) - quarterly(quarter - lag - 4)
+                               for lag in range(1, 9)]
+                    scale = np.std(changes, ddof=1) if np.isfinite(changes).all() else np.nan
+                    score = (current - quarterly(quarter - 4)) / scale if scale > 0 else np.nan
+                    rows.append({"code": row.code, "period_end": row.period_end, "announce_date": day,
+                                 "announce_session": row.announce_session, "surprise": score})
+                pending[quarter] = row.profit
+            history.update(pending)
+    columns = ["code", "period_end", "announce_date", "announce_session", "surprise"]
+    return pd.DataFrame(rows, columns=columns)
+
+
+def consensus_surprises(events):
+    """Use only independently timestamped pre-release EPS estimates."""
+    columns = ["code", "period_end", "announce_date", "announce_session", "surprise"]
+    reported = events.loc[events.event_type.eq("report")].sort_values("announce_date")
+    reported = reported.loc[reported.period_end.notna()].drop_duplicates(["code", "period_end"])
+    compatible = (reported.estimate_at.lt(reported.reported_at) & reported.estimate_eps.abs().gt(0)
+                  & reported.eps_basis_match.eq(True))
+    scores = (reported.actual_eps - reported.estimate_eps) / reported.estimate_eps.abs()
+    return reported.assign(surprise=scores.where(compatible))[columns]
+
+
+def replay_surprises(events, eligibility, open_excess):
+    """Enter at the first permitted open, independent of the EAR window."""
+    rows = []
+    sessions = open_excess.index
+    for event in events.itertuples(index=False):
+        if not np.isfinite(event.surprise) or pd.isna(event.announce_date):
+            continue
+        side = "left" if event.announce_session == "premarket" else "right"
+        entry = sessions.searchsorted(event.announce_date, side=side)
+        if entry >= len(sessions) or event.code not in open_excess:
+            continue
+        day = sessions[entry]
+        row = event._asdict()
+        row["entry"] = day
+        row["eligible"] = (day, event.code) in eligibility
+        if row["eligible"]:
+            returns = open_excess[event.code].iloc[entry:entry + max(WINDOWS)]
+            cumulative = returns.cumsum(skipna=False)
+            row.update({f"car_{window}": cumulative.iloc[window - 1] if len(cumulative) >= window else np.nan
+                        for window in WINDOWS})
+        rows.append(row)
+    columns = [*events.columns, "entry", "eligible", *(f"car_{days}" for days in WINDOWS)]
+    return pd.DataFrame(rows, columns=columns)

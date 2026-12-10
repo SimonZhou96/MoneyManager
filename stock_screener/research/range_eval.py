@@ -72,6 +72,8 @@ def evaluate(frame):
     for field in ("low", "high"):
         for q in QUANTILES:
             column = f"{field}_q{round(q * 100)}"
+            if column not in frame:
+                continue
             error = (frame[f"actual_{field}"] - frame[column]) / frame.anchor
             pinball[column] = float(np.maximum(q * error, (q - 1) * error).mean())
     actual_log_sigma = np.log(frame.actual_variance.clip(lower=FLOOR)) / 2

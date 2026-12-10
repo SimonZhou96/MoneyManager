@@ -26,7 +26,7 @@ def select_targets(rank, units, top_n, retain_rank=None):
     return (retained + [code for code in rank if code not in kept])[:top_n]
 
 
-def simulate(bars, predictions, sessions, market, top_n, *, retain_rank=None, fees=None):
+def prepare_prices(bars, sessions, market):
     prices = bars.pivot(index="date", columns="code", values=["open", "close"]).reindex(sessions)
     opening, closing = prices.open, prices.close
     marks = opening.combine_first(closing.ffill().shift())
@@ -37,7 +37,21 @@ def simulate(bars, predictions, sessions, market, top_n, *, retain_rank=None, fe
         trade_open, trade_prev = raw.raw_open, raw.unadjusted_close.shift()
     else:
         trade_open, trade_prev = opening, closing.shift()
-    signals = pd.Series(sessions, index=sessions).groupby(sessions.to_period("W-FRI")).last()
+    return opening, marks, trade_open, trade_prev
+
+
+def signal_days(sessions, frequency):
+    weeks = sessions.to_period("W-FRI")
+    periods = {"weekly": weeks, "fortnightly": weeks.asi8 // 2, "monthly": sessions.to_period("M")}
+    return pd.Series(sessions).groupby(periods[frequency]).last()
+
+
+def simulate(bars, predictions, sessions, market, top_n, *, retain_rank=None, fees=None,
+             frequency="weekly", target_selector=None, prepared_prices=None):
+    opening, marks, trade_open, trade_prev = (
+        prepare_prices(bars, sessions, market) if prepared_prices is None else prepared_prices
+    )
+    signals = signal_days(sessions, frequency)
     direction = {date: group.sort_values(["score", "code"], ascending=[False, True]).code.tolist()
                  for date, group in predictions.groupby("date")}
     cash, units = 1., pd.Series(0., index=opening.columns)
@@ -55,7 +69,8 @@ def simulate(bars, predictions, sessions, market, top_n, *, retain_rank=None, fe
         sellable &= price.notna()
         positions = units * mark
         wealth = float(cash + positions.sum())
-        selected = select_targets(rank, units, top_n, retain_rank)
+        selected = (select_targets(rank, units, top_n, retain_rank) if target_selector is None
+                    else target_selector(signal, rank, units))
         desired = pd.Series(0., index=units.index)
         desired.loc[selected] = wealth / len(selected)
         sells = (positions - desired).clip(lower=0).where(sellable, 0.)
@@ -71,14 +86,15 @@ def simulate(bars, predictions, sessions, market, top_n, *, retain_rank=None, fe
         records.append({"entry": entry, "nav": wealth - cost, "cost": cost,
                         "turnover": float(buys.sum() + sells.sum()) / wealth,
                         "targets": len(selected), "eligible": len(rank)})
-    return pd.DataFrame(records).set_index("entry")
+    columns = ["entry", "nav", "cost", "turnover", "targets", "eligible"]
+    return pd.DataFrame(records, columns=columns).set_index("entry")
 
 
-def summarize_portfolio(ranked, broad):
+def summarize_portfolio(ranked, broad, periods_per_year=52):
     returns = pd.DataFrame({"strategy": ranked.nav.pct_change(), "baseline": broad.nav.pct_change()}).dropna()
     excess = returns.strategy - returns.baseline
     excess_sd = excess.std()
-    result = {"weeks": len(returns), "net_ir": float(np.sqrt(52) * excess.mean() / excess_sd)
+    result = {"weeks": len(returns), "net_ir": float(np.sqrt(periods_per_year) * excess.mean() / excess_sd)
               if np.isfinite(excess_sd) and excess_sd > 0 else None}
     for name, frame in (("strategy", ranked), ("baseline", broad)):
         result[name] = {
