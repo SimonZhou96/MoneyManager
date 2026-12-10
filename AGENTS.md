@@ -414,15 +414,22 @@ pass/fail.
   on passed stocks, then backfill `screening_results` and CSV records. Provider
   failures are warnings only and must not block CSV or Feishu delivery.
 
-# Commit and Push Spec Requirement
+# Spec-first Changes
 
-- For every change set intended to be committed and pushed, add or update the
-  corresponding spec file before committing or pushing. Do not push an
-  implementation change and defer its spec update to a later commit.
-- First check for an existing spec in the affected module's established spec
-  location and update it when it covers the change. If no suitable spec exists,
-  create one following the repository's existing spec organization.
-- Keep the spec aligned with the implementation, including relevant behavior,
-  interfaces, data/schema changes, compatibility constraints, and validation.
-- Summarize the implementation and the spec file added or updated in the
-  commit/push completion report.
+- For every repository change, add or update the corresponding spec before
+  implementation. For fixes, record the expected behavior and how to verify it.
+- Use the affected module's established spec or documentation location.
+  Prefer updating an existing spec that covers the change. Create a spec
+  alongside the relevant module documentation when needed.
+- Describe the inputs, outputs, behavior, calculation rules where applicable,
+  compatibility, and acceptance checks. Match the detail to the size of the
+  change. Record assumptions and data availability when they affect results.
+- If implementation changes the agreed behavior or calculation, update the
+  spec in the same change set. Verify the implementation against the spec and
+  include both in the same commit or pull request.
+- Reference the spec and the verification results in the delivery summary.
+  For the quant research work, start with
+  [Quant Research Delivery Spec](docs/quant-research-pivot-spec.md).
+- For market research and online analysis verification, include A shares,
+  Hong Kong and US in the same verification report. Record the result, sample
+  and any data blocker per market.
