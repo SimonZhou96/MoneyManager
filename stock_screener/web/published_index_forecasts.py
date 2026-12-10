@@ -3,10 +3,13 @@ from datetime import datetime, timezone
 import logging
 from zoneinfo import ZoneInfo
 
+import pandas as pd
+
 from db import MarketDatabase
 from report_store import MySqlReportRepository, PUBLISHED_INDEX_FORECAST
 from .config import mysql_config_from_env
 from .index_outlook import generate_next_index_forecast, next_forecast_session, session_has_opened
+from .index_range_shadow import compare_actual
 
 MARKETS = {
     "SSE": ("000001.SS", "上证综指", "CN", "Asia/Shanghai"),
@@ -33,7 +36,7 @@ def latest_forecasts(store, instant):
     return rows
 
 
-def publish(store, now, load_bars, *, clock=lambda: datetime.now(timezone.utc)):
+def publish(store, now, load_bars, *, load_extended=None, clock=lambda: datetime.now(timezone.utc)):
     published = []
     for market, (symbol, name, region, zone) in MARKETS.items():
         session = next_forecast_session(zone, now)
@@ -44,7 +47,8 @@ def publish(store, now, load_bars, *, clock=lambda: datetime.now(timezone.utc)):
         if store.get(key) or session_has_opened(session.calendar, day, clock()):
             continue
         try:
-            result, _ = generate_next_index_forecast(symbol, session, load_bars)
+            result, history = generate_next_index_forecast(symbol, session, load_bars,
+                                                           load_extended=load_extended)
         except (ValueError, OSError, RuntimeError) as exc:
             logger.warning("Unable to publish index range for %s on %s: %s", symbol, day, exc)
             continue
@@ -58,6 +62,16 @@ def publish(store, now, load_bars, *, clock=lambda: datetime.now(timezone.utc)):
             "high": point["high"], "low": point["low"], "model": result["method_version"],
             "history_source": result["history_source"],
         }
+        if result.get("range_shadow"):
+            forecast["range_shadow"] = result["range_shadow"]
+        previous = store.get(report_id(market, session.base_date))
+        if previous and previous.get("generated_at"):
+            observed = pd.to_datetime(previous["generated_at"], utc=True)
+            if not session_has_opened(session.calendar, session.base_date, observed):
+                before = previous["content"].get("index_forecast", {})
+                comparison = compare_actual(before.get("range_shadow"), before, history["rows"][-1])
+                if comparison:
+                    forecast["range_shadow_review"] = comparison
         store.save({
             "report_id": key, "task_id": key, "task_type": "index_outlook", "chain_key": PUBLISHED_INDEX_FORECAST,
             "title": f"{name} · 次日高低价预测 · {day}",
@@ -83,7 +97,7 @@ def main():
         if acquired != 1:
             return
         try:
-            publish(MySqlReportRepository(db), datetime.now(timezone.utc), load_bars)
+            publish(MySqlReportRepository(db), datetime.now(timezone.utc), load_bars, load_extended=load_bars)
         finally:
             with db.conn.cursor() as cursor:
                 cursor.execute("SELECT RELEASE_LOCK(%s)", (PUBLISH_LOCK,))

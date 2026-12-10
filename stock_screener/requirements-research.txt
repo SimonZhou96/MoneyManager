@@ -1,0 +1,2 @@
+# Parquet snapshots for the research panel.
+pyarrow

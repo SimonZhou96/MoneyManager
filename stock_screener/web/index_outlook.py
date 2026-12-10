@@ -1,4 +1,5 @@
 """Shared index forecasts and historical evaluation."""
+import logging
 from math import comb
 from typing import NamedTuple
 from zoneinfo import ZoneInfo
@@ -7,6 +8,7 @@ import numpy as np
 import pandas as pd
 import exchange_calendars as calendars
 from potential_analysis.macro_timeseries import MacroCache
+from .index_range_shadow import PREFERRED_HISTORY, SHADOW_SYMBOLS, SHADOW_VERSION, compare_actual, estimate_shadow
 
 CALENDARS = {
     "America/New_York": "XNYS", "Asia/Shanghai": "XSHG", "Asia/Hong_Kong": "XHKG",
@@ -33,6 +35,8 @@ METHODS = {
     "similar": "历史相似行情",
 }
 history_cache = MacroCache()
+shadow_cache = MacroCache()
+logger = logging.getLogger(__name__)
 
 
 class ForecastSession(NamedTuple):
@@ -70,7 +74,7 @@ def next_forecast_session(zone, now):
     return ForecastSession(base, targets[0], calendar, offset)
 
 
-def generate_next_index_forecast(symbol, session, load_bars):
+def generate_next_index_forecast(symbol, session, load_bars, *, load_extended=None):
     """Build the quantitative forecast used by both report entry points."""
     def completed_history():
         rows, source = load_bars(symbol, period="10y", through=session.base_date)
@@ -84,6 +88,25 @@ def generate_next_index_forecast(symbol, session, load_bars):
         forecast_offset_sessions=session.offset, method_version=RANGE_MODEL_VERSION,
         history_start=bars[0]["date"], history_source=history["source"],
     )
+    if symbol in SHADOW_SYMBOLS:
+        def shadow_forecast():
+            shadow_bars, source = bars, history["source"]
+            if load_extended and not session.offset and len(bars) < PREFERRED_HISTORY:
+                try:
+                    shadow_bars, source = load_extended(
+                        symbol, period="10y", through=session.base_date, min_rows=PREFERRED_HISTORY,
+                    )
+                except (ValueError, OSError, RuntimeError):
+                    logger.warning("Extended HAR history unavailable for %s", symbol, exc_info=True)
+            return {**estimate_shadow(shadow_bars, session), "history_source": source}
+
+        try:
+            result["range_shadow"] = shadow_cache.get(
+                (symbol, session, history["source"], load_extended is not None), shadow_forecast,
+            )
+        except Exception:
+            logger.exception("Index HAR shadow unavailable for %s", symbol)
+            result["range_shadow"] = {"model": SHADOW_VERSION, "date": session.target, "status": "error"}
     return result, history
 
 
@@ -139,7 +162,8 @@ def evaluate_previous_ranges(reports, bars, calendar_name):
     actual = {bar["date"]: bar for bar in bars if bar.get("high") is not None and bar.get("low") is not None}
     results = {}
     for report in sorted(reports, key=lambda item: str(item.get("generated_at") or "")):
-        prediction = (report.get("forecast") or {}).get("range_forecast")
+        forecast = report.get("forecast") or {}
+        prediction = forecast.get("range_forecast")
         if not prediction or not report.get("generated_at"):
             continue
         day = prediction["date"]
@@ -152,6 +176,9 @@ def evaluate_previous_ranges(reports, bars, calendar_name):
             "report_id": report["report_id"], "date": day, "actual_high": high, "actual_low": low,
             "high_error": round(prediction["high"] - high, 2), "low_error": round(prediction["low"] - low, 2),
         }
+        shadow_review = compare_actual(forecast.get("range_shadow"), prediction, actual[day])
+        if shadow_review:
+            results[day]["range_shadow_review"] = shadow_review
     return list(results.values())
 
 

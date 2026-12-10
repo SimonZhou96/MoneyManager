@@ -10,6 +10,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
+from scripts.index_forecast_evaluation import block_sample_indices, confidence_interval
 from scripts.run_index_next_session_backtest import MARKETS, TEST_END, TEST_START
 from web.index_outlook import direction_metrics, next_intraday_direction
 
@@ -48,6 +49,7 @@ def predict(frame, calendar_name):
             continue
         model = make_pipeline(StandardScaler(), LogisticRegression(C=.1, class_weight="balanced"))
         model.fit(train.drop(columns="actual"), train.actual)
+        inputs = block.drop(columns="actual")
         out.append(pd.DataFrame({
             "actual": block.actual.astype(int),
             "多数方向": int(train.actual.value_counts().idxmax()),
@@ -55,7 +57,9 @@ def predict(frame, calendar_name):
             "上一日反转": -np.sign(block.intraday).astype(int),
             "近五日延续": np.sign(block.intraday_5).astype(int),
             "近五日反转": -np.sign(block.intraday_5).astype(int),
-            "逻辑回归": model.predict(block.drop(columns="actual")).astype(int),
+            "逻辑回归": model.predict(inputs).astype(int),
+            "logistic_up_probability": model.predict_proba(inputs)[:, 1],
+            "historical_up_probability": (train.actual == 1).mean(),
         }, index=block.index))
     if not out:
         raise ValueError(f"{calendar_name} 缺少足够的训练或回测日线")
@@ -71,18 +75,67 @@ def score(frame, column):
     return {"coverage": round(len(calls) / len(actual) * 100, 1), "calls": len(calls), **metrics}
 
 
-def improvement_interval(actual, calls):
-    """Use paired moving blocks to retain short-run dependence."""
-    generator = np.random.default_rng(225)
-    n = len(actual)
-    starts = generator.integers(0, n, size=(4000, (n + 9) // 10))
-    indexes = ((starts[:, :, None] + np.arange(10)) % n).reshape(len(starts), -1)[:, :n]
-    actual = actual[indexes]
-    calls = calls[indexes]
-    up, down = actual == 1, actual == -1
-    draws = (np.sum(up & (calls == 1), axis=1) / up.sum(axis=1)
-             + np.sum(down & (calls == -1), axis=1) / down.sum(axis=1)) * 50
-    return [round(float(value), 2) for value in np.quantile(draws - 50, [.025, .975])]
+def compare_on_called_dates(frame, column, base_column="多数方向"):
+    matched = frame[column].notna() & frame[base_column].notna()
+    if not matched.any():
+        return None
+    dates = frame.loc[matched]
+    baseline = direction_metrics(dates.actual.to_numpy(), dates[base_column].to_numpy())
+    model = direction_metrics(dates.actual.to_numpy(), dates[column].to_numpy())
+    compared = {
+        "baseline": base_column, "sessions": len(dates), "baseline_metrics": baseline,
+        "accuracy_gain_pp": round((model["direction_hits"] - baseline["direction_hits"]) * 100 / len(dates), 2),
+    }
+    if model["balanced_accuracy_pct"] is not None:
+        compared["balanced_accuracy_gain_pp"] = round(
+            model["balanced_accuracy_pct"] - baseline["balanced_accuracy_pct"], 2
+        )
+    if not all(int((dates.actual == sign).sum()) >= MIN_VALIDATION_PER_CLASS for sign in (1, -1)):
+        return compared
+
+    # Resample blocks on the full calendar of evaluated dates before applying the call mask.
+    indexes = block_sample_indices(len(frame))
+    actual = frame.actual.to_numpy()[indexes]
+    called = matched.to_numpy()[indexes]
+    prediction = frame[column].to_numpy()[indexes]
+    benchmark = frame[base_column].to_numpy()[indexes]
+    correct_diff = (prediction == actual).astype(int) - (benchmark == actual).astype(int)
+    up, down = called & (actual == 1), called & (actual == -1)
+    up_n, down_n = up.sum(axis=1), down.sum(axis=1)
+    valid = (up_n > 0) & (down_n > 0)
+    accuracy_gain = (correct_diff * called).sum(axis=1)[valid] / called.sum(axis=1)[valid] * 100
+    balanced_gain = ((correct_diff * up).sum(axis=1)[valid] / up_n[valid]
+                     + (correct_diff * down).sum(axis=1)[valid] / down_n[valid]) * 50
+    compared["accuracy_gain_ci95_pp"] = confidence_interval(accuracy_gain)
+    compared["balanced_accuracy_gain_ci95_pp"] = confidence_interval(balanced_gain)
+
+    # Keep the fixed 50% chance reference distinct from a fitted majority-direction benchmark.
+    up_recall = (up & (prediction == 1)).sum(axis=1)[valid] / up_n[valid]
+    down_recall = (down & (prediction == -1)).sum(axis=1)[valid] / down_n[valid]
+    compared["balanced_accuracy_minus_50_ci"] = confidence_interval((up_recall + down_recall) * 50 - 50)
+    return compared
+
+
+def probability_scores(frame):
+    scored = frame.loc[frame.actual != 0]
+    if scored.empty:
+        return None
+    event = scored.actual.eq(1)
+    probability = scored.logistic_up_probability
+    bins = []
+    slices = pd.cut(probability, np.linspace(0, 1, 11), include_lowest=True, labels=False)
+    for number, group in scored.groupby(slices):
+        bins.append({
+            "from_probability": number / 10, "through_probability": (number + 1) / 10,
+            "sessions": len(group), "mean_predicted_probability": round(float(group.logistic_up_probability.mean()), 4),
+            "actual_up_rate": round(float(group.actual.eq(1).mean()), 4),
+        })
+    return {
+        "sessions": len(scored),
+        "logistic_brier": round(float(((probability - event) ** 2).mean()), 6),
+        "historical_probability_brier": round(float(((scored.historical_up_probability - event) ** 2).mean()), 6),
+        "calibration_bins": bins,
+    }
 
 
 def run(daily_dir, output_dir):
@@ -106,13 +159,11 @@ def run(daily_dir, output_dir):
             labels.get(next_intraday_direction(history[:frame.index.get_loc(day)], 0)) for day in test.index
         ]
         results = {rule: score(test, rule) for rule in ("多数方向", *RULES, "原周报方向规则")}
-        if selected and all(int((test.actual == sign).sum()) >= MIN_VALIDATION_PER_CLASS for sign in (1, -1)):
-            results[selected]["balanced_accuracy_minus_50_ci"] = improvement_interval(
-                test.actual.to_numpy(), test[selected].to_numpy()
-            )
+        for rule in (*RULES, "原周报方向规则"):
+            results[rule]["matched_benchmark"] = compare_on_called_dates(test, rule)
         summary = {"source": snapshot.get("source"), "validation_days": len(validation), "selected": selected,
                    "from": test.index[0].date().isoformat(), "through": test.index[-1].date().isoformat(),
-                   "test_days": len(test), "results": results}
+                   "test_days": len(test), "results": results, "probability_scores": probability_scores(test)}
         test.to_csv(output_dir / f"{market}-direction.csv")
         (output_dir / f"{market}-direction.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n")
         print(market, json.dumps(summary, ensure_ascii=False), flush=True)

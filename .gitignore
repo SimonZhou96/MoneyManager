@@ -15,3 +15,7 @@ stock_screener/web_frontend/.vite/
 
 # Regenerable Graphify cache
 graphify-out/cache/
+
+# Local research market snapshots
+data/research/
+stock_screener/data/research/

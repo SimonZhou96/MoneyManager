@@ -1,0 +1,90 @@
+"""Weekly open-to-open, long-only portfolio simulation at explicit costs."""
+
+import numpy as np
+import pandas as pd
+
+FEES = {"A": (.00125, .00175), "HK": (.0023, .0023), "US": (.0005, .0005)}
+
+
+def opening_restrictions(prices, previous_close, market):
+    priced = prices.notna() & prices.gt(0)
+    if market != "A":
+        return priced, priced
+    change = prices / previous_close - 1
+    thresholds = pd.Series([.198 if str(code).startswith(("300", "688")) else .098
+                            for code in prices.index], index=prices.index)
+    return priced & change.lt(thresholds), priced & change.gt(-thresholds)
+
+
+def select_targets(rank, units, top_n, retain_rank=None):
+    if top_n is None:
+        return rank
+    retained = [] if retain_rank is None else [
+        code for code in rank[:retain_rank] if units.get(code, 0) > 0
+    ][:top_n]
+    kept = set(retained)
+    return (retained + [code for code in rank if code not in kept])[:top_n]
+
+
+def simulate(bars, predictions, sessions, market, top_n, *, retain_rank=None, fees=None):
+    prices = bars.pivot(index="date", columns="code", values=["open", "close"]).reindex(sessions)
+    opening, closing = prices.open, prices.close
+    marks = opening.combine_first(closing.ffill().shift())
+    if market == "A":
+        prices_raw = bars.assign(raw_open=bars.open * bars.unadjusted_close / bars.close)
+        raw = prices_raw.pivot(index="date", columns="code",
+                               values=["raw_open", "unadjusted_close"]).reindex(sessions)
+        trade_open, trade_prev = raw.raw_open, raw.unadjusted_close.shift()
+    else:
+        trade_open, trade_prev = opening, closing.shift()
+    signals = pd.Series(sessions, index=sessions).groupby(sessions.to_period("W-FRI")).last()
+    direction = {date: group.sort_values(["score", "code"], ascending=[False, True]).code.tolist()
+                 for date, group in predictions.groupby("date")}
+    cash, units = 1., pd.Series(0., index=opening.columns)
+    records = []
+    buy_rate, sell_rate = FEES[market] if fees is None else fees
+    for signal in signals:
+        rank = direction.get(signal)
+        if not rank or signal == sessions[-1]:
+            continue
+        entry = sessions[sessions.get_loc(signal) + 1]
+        mark = marks.loc[entry].fillna(0)
+        price = opening.loc[entry]
+        buyable, sellable = opening_restrictions(trade_open.loc[entry], trade_prev.loc[entry], market)
+        buyable &= price.notna()
+        sellable &= price.notna()
+        positions = units * mark
+        wealth = float(cash + positions.sum())
+        selected = select_targets(rank, units, top_n, retain_rank)
+        desired = pd.Series(0., index=units.index)
+        desired.loc[selected] = wealth / len(selected)
+        sells = (positions - desired).clip(lower=0).where(sellable, 0.)
+        cash += float(sells.sum() * (1 - sell_rate))
+        units -= sells.div(price).fillna(0.)
+        buys = (desired - positions).clip(lower=0).where(buyable, 0.)
+        required = float(buys.sum() * (1 + buy_rate))
+        if required > cash and required > 0:
+            buys *= max(cash, 0.) / required
+        cash = max(cash - float(buys.sum() * (1 + buy_rate)), 0.)
+        units += buys.div(price).fillna(0.)
+        cost = float(sells.sum() * sell_rate + buys.sum() * buy_rate)
+        records.append({"entry": entry, "nav": wealth - cost, "cost": cost,
+                        "turnover": float(buys.sum() + sells.sum()) / wealth,
+                        "targets": len(selected), "eligible": len(rank)})
+    return pd.DataFrame(records).set_index("entry")
+
+
+def summarize_portfolio(ranked, broad):
+    returns = pd.DataFrame({"strategy": ranked.nav.pct_change(), "baseline": broad.nav.pct_change()}).dropna()
+    excess = returns.strategy - returns.baseline
+    excess_sd = excess.std()
+    result = {"weeks": len(returns), "net_ir": float(np.sqrt(52) * excess.mean() / excess_sd)
+              if np.isfinite(excess_sd) and excess_sd > 0 else None}
+    for name, frame in (("strategy", ranked), ("baseline", broad)):
+        result[name] = {
+            "total_return": float(frame.nav.iloc[-1] - 1),
+            "max_drawdown": float((frame.nav / frame.nav.cummax().clip(lower=1) - 1).min()),
+            "mean_targets": float(frame.targets.mean()),
+            "mean_turnover": float(frame.turnover.mean()),
+        }
+    return result

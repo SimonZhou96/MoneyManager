@@ -287,7 +287,7 @@ def _load_yahoo(symbol, period, through):
     return rows
 
 
-def load_bars(symbol, period="2y", *, through=None):
+def load_bars(symbol, period="2y", *, through=None, min_rows=0):
     sources = (
         (NASDAQ_CODES, "纳斯达克官网", _load_nasdaq, NASDAQ_POOL, NASDAQ_TIMEOUT),
         (SINA_CODES, "新浪财经", _load_sina, SINA_POOL, SINA_TIMEOUT),
@@ -306,7 +306,7 @@ def load_bars(symbol, period="2y", *, through=None):
             rows = future.result(timeout=timeout)
             if not rows or (through and rows[-1]["date"] != through):
                 raise ValueError("missing latest completed session")
-            if period == "10y" and len(rows) < 252:
+            if len(rows) < max(min_rows, 252 if period == "10y" else 0):
                 raise ValueError("insufficient history for outlook")
             _validate_index_levels(rows)
             return rows, source

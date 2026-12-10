@@ -226,7 +226,7 @@ def run_job(job_id):
         session = next_forecast_session(zone, now)
         as_of, target, calendar_name, offset = session
         try:
-            data, history = generate_next_index_forecast(symbol, session, load_bars)
+            data, history = generate_next_index_forecast(symbol, session, load_bars, load_extended=load_bars)
             bars = history["rows"]
         except (ValueError, RuntimeError) as exc:
             message = str(exc)
@@ -264,6 +264,8 @@ def run_job(job_id):
         inputs = [data["method_version"], history, data["sessions"], feed, media_feed, previous_reports, values, system_prompt,
                   sentiment,
                   LLMProviderFactory.DEFAULT_KIMI_MODEL if values.get("KIMI_API_KEY") else None]
+        if data.get("range_shadow"):
+            inputs.append(data["range_shadow"])
         if trial:
             inputs.append({key: value for key, value in trial.items() if key != "cutoff_at"})
         fingerprint = sha256(json.dumps(
