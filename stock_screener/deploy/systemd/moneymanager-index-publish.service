@@ -1,0 +1,13 @@
+[Unit]
+Description=Publish captured index forecasts to MoneyManager report search
+Requires=docker.service
+After=docker.service
+StartLimitIntervalSec=180
+StartLimitBurst=4
+
+[Service]
+Type=oneshot
+TimeoutStartSec=45s
+Restart=on-failure
+RestartSec=30s
+ExecStart=/usr/bin/docker exec -e PYTHONDONTWRITEBYTECODE=1 deploy-web-worker-1 python -m web.published_index_forecasts

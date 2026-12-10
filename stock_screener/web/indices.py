@@ -11,8 +11,10 @@ import exchange_calendars as calendars
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.responses import JSONResponse
+from report_store import MySqlReportRepository
 
 from .auth import CurrentUser, get_db, require_user
+from .published_index_forecasts import latest_forecasts
 from .kline_cache import chart_kline_cache
 from .index_outlook_jobs import latest_job, submit_job
 from .index_outlook import session_dates
@@ -315,6 +317,11 @@ def load_bars(symbol, period="2y", *, through=None):
             logger.warning("Index history rejected: %s %s (%s)", symbol, source, type(exc).__name__)
 
     raise ValueError("所有可用行情源均未返回完整指数日线，请稍后重试")
+
+
+@router.get("/next-session-forecasts")
+def published_forecasts(db=Depends(get_db)):
+    return latest_forecasts(MySqlReportRepository(db), datetime.now(timezone.utc))
 
 
 @router.get("/{symbol}")

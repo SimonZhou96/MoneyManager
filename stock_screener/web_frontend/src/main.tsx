@@ -4,6 +4,7 @@ import CodeMirror from '@uiw/react-codemirror'
 import { json } from '@codemirror/lang-json'
 import { api } from './api'
 import { IndexAnalysisPage } from './features/marketAnalysis/IndexAnalysisPage'
+import { PublishedForecasts } from './features/marketAnalysis/components/PublishedForecasts'
 import { MarketNews } from './features/marketAnalysis/components/IndexMacroNews'
 import { MarketSentiment } from './features/marketAnalysis/components/MarketSentiment'
 import { StockTerminalPanel, type StockTerminalRow } from './features/stockTerminal/StockTerminalPanel'
@@ -642,6 +643,7 @@ function ScreeningApp({ user, onLogout }: { user: User; onLogout: () => void }) 
         />}
         {page === 'analysis' && <>
           <h1>市场分析</h1>
+          <PublishedForecasts />
           <MarketSentiment />
           <div className="toolbar segmented" role="group" aria-label="选择标的类型">
             <button type="button" className={instrumentType === 'index' ? 'selected' : undefined}

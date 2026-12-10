@@ -49,9 +49,11 @@ services:
       REDIS_URL: redis://redis:6379/0
       ARTIFACT_DIR: /data/moneymanager/artifacts
       NDX_FORWARD_FORECAST_DIR: /data/moneymanager/ndx-forward/forecasts
+      ASIA_NEXT_SESSION_DIR: /data/moneymanager/asia-next-session
     volumes:
       - ${ARTIFACT_DIR:-/data/moneymanager/artifacts}:/data/moneymanager/artifacts
       - ${NDX_FORWARD_FORECAST_HOST_DIR:-/data/moneymanager/ndx-forward-63a9981/forecasts}:/data/moneymanager/ndx-forward/forecasts:ro
+      - ${ASIA_NEXT_SESSION_HOST_DIR:-/data/moneymanager/asia-next-session}:/data/moneymanager/asia-next-session:ro
     depends_on: [mysql, redis]
     networks: [moneymanager]
 

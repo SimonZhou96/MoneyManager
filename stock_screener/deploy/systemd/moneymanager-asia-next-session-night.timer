@@ -1,0 +1,10 @@
+[Unit]
+Description=Capture the completed Hang Seng futures night session
+
+[Timer]
+OnCalendar=*-*-* 03:12:00 Asia/Hong_Kong
+AccuracySec=1s
+Unit=moneymanager-asia-next-session@night.service
+
+[Install]
+WantedBy=timers.target

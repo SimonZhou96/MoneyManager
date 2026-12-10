@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { api } from '../../api'
 import type { IndexNewsFeed, NewsItem } from '../marketAnalysis/components/IndexMacroNews'
+import { ForecastTable, type PublishedForecast } from '../marketAnalysis/components/PublishedForecasts'
 import './reports.css'
 
 export type ReportAnalysis = {
@@ -77,6 +78,10 @@ type IndexOutlookContent = {
     close_direction: '涨' | '跌' | '持平'; close_change_pct: number; close_signal: boolean
   }
   ndx_premarket_pending?: boolean
+  asia_next_session?: {
+    market: 'SSE' | 'HSI'; session: string; status: 'pending' | 'reference' | 'ready'; model?: 'daily' | 'hsi_futures'
+    previous_close?: number; close_direction?: '涨' | '跌' | '持平'; close_change_pct?: number; close_signal?: boolean
+  }
 }
 type DirectionRecall = { hits: number; count: number; accuracy_pct: number | null }
 type NewsTrialScore = {
@@ -99,6 +104,7 @@ function directionRecall(result?: DirectionRecall) {
 type PreviousReport = { report_id: string; task_date: string; summary: string; title?: string; match_reasons?: string[] }
 
 export type ReportContent = {
+  index_forecast?: PublishedForecast
   index_outlook?: IndexOutlookContent
   index_news_trial?: IndexNewsTrial
   explanation?: string
@@ -233,13 +239,31 @@ function IndexOutlookReport({ content, outlook }: { content: ReportContent; outl
   const premarket = outlook.ndx_premarket
   const showNqColumn = Boolean(premarket || outlook.ndx_premarket_pending)
   const backtest = outlook.calibration
+  const next = outlook.asia_next_session
+  const nextPoints = days?.[0]
   const figures = [
     ['五日整体方向', outlook.direction],
     ...(days?.length ? [] : [['第 5 日参考收盘', points(outlook.reference_close)]]),
     ['盘中上行参考位', points(outlook.upper_level)], ['盘中下行参考位', points(outlook.lower_level)],
   ]
   return <div className="report-structured">
-    <section className="report-content-section">
+    {next ? <section className="report-content-section">
+      <h3>下一交易日预测</h3>
+      <p>基准收盘 {outlook.base_date} · {points(outlook.base_close)}</p>
+      {nextPoints && next.close_change_pct !== undefined ? <>
+        <div className="table-wrap"><table aria-label="下一交易日预计点位">
+          <thead><tr><th scope="col">交易日</th><th scope="col">预计开盘</th><th scope="col">预计收盘</th>
+            <th scope="col">收盘相对昨收</th></tr></thead>
+          <tbody><tr><td>{next.session}</td><td>{points(nextPoints.open)}</td><td>{points(nextPoints.close)}</td>
+            <td>{next.close_direction} {Math.abs(next.close_change_pct).toFixed(2)}%{next.close_signal ? '' : '（未达信号门槛）'}</td>
+          </tr></tbody>
+        </table></div>
+        <p>{next.status === 'reference' ? '日线参考 · 盘前预测完成后可重新生成报告。'
+          : next.model === 'hsi_futures' ? '日线模型＋恒指期货盘前修正。'
+          : next.market === 'HSI'
+            ? '恒指期货盘前数据缺失，本次采用日线模型。' : '日线模型。'}</p>
+      </> : <p>{next.session} 的预测点位尚未生成。</p>}
+    </section> : <section className="report-content-section">
       <h3>未来 5 个交易日量化展望</h3>
       <p>基准收盘 {outlook.base_date} · {points(outlook.base_close)}</p>
       {days?.length ? <>
@@ -272,7 +296,7 @@ function IndexOutlookReport({ content, outlook }: { content: ReportContent; outl
       {outlook.calendar_note && <p>{outlook.calendar_note}</p>}
       <dl className="report-facts">{figures.map(([label, value]) =>
         <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-    </section>
+    </section>}
     {content.index_news_trial && <IndexNewsComparison trial={content.index_news_trial} />}
     <section className="report-content-section">
       <h3>AI 市场解读</h3>
@@ -281,8 +305,8 @@ function IndexOutlookReport({ content, outlook }: { content: ReportContent; outl
       <details>
         <summary>查看计算依据</summary>
         <p>20 日均线 {points(outlook.ma20)} · 60 日均线 {points(outlook.ma60)} · 近 5 日涨跌 {outlook.move5_pct}% · ATR(14) 占收盘价 {outlook.atr_pct}%</p>
-        <p>{outlook.method} · 使用 {outlook.sample_count} 个历史窗口，匹配 {outlook.matching_count} 个，历史数据始于 {outlook.history_start}。{outlook.history_source && '行情来源为 ' + outlook.history_source + '。'}</p>
-        <p>这批历史窗口第 5 日收盘上涨占 {outlook.historical_up_share}%，下跌占 {outlook.historical_down_share}%。预计点位参考历史中位数。盘中上行参考位取历史高点的第 80 百分位，下行参考位取历史低点的第 20 百分位。</p>
+        {!next && <><p>{outlook.method} · 使用 {outlook.sample_count} 个历史窗口，匹配 {outlook.matching_count} 个，历史数据始于 {outlook.history_start}。{outlook.history_source && '行情来源为 ' + outlook.history_source + '。'}</p>
+          <p>这批历史窗口第 5 日收盘上涨占 {outlook.historical_up_share}%，下跌占 {outlook.historical_down_share}%。预计点位参考历史中位数。盘中上行参考位取历史高点的第 80 百分位，下行参考位取历史低点的第 20 百分位。</p></>}
       </details>
     </section>
     {backtest && <section className="report-content-section">
@@ -317,8 +341,17 @@ function IndexOutlookReport({ content, outlook }: { content: ReportContent; outl
   </div>
 }
 
-function ReportContentView({ content }: { content?: ReportContent }) {
+function ReportContentView({ content, report }: { content?: ReportContent; report: ReportDocument }) {
   if (!content) return <div className="report-content-empty">该报告暂无结构化正文。</div>
+  if (content.index_forecast) {
+    const forecast = content.index_forecast
+    return <section className="report-content-section">
+      <h3>指数次日预测</h3>
+      <p>基准收盘 {forecast.base_date} · {forecast.previous_close.toLocaleString('zh-CN')} 点</p>
+      <ForecastTable rows={[{ name: report.names[0], symbol: report.codes[0], report_id: null,
+                              session: forecast.session, forecast }]} />
+    </section>
+  }
   if (content.index_outlook) return <IndexOutlookReport content={content} outlook={content.index_outlook} />
   const context = content.instrument_context
   return <div className="report-structured">
@@ -474,7 +507,7 @@ export function ReportsPage() {
           <dl className="report-facts"><div><dt>生成时间 · 上海</dt><dd>{reportTime(report.generated_at)}</dd></div>{report.task_type !== 'index_outlook' && <div><dt>入选数量</dt><dd>{report.passed_count} 只</dd></div>}<div><dt>任务 ID</dt><dd className="report-task-id">{report.task_id}</dd></div><div><dt>报告 ID</dt><dd className="report-task-id">{report.report_id}</dd></div></dl>
           <p className="report-symbols">{report.names.join(' · ')}{report.codes.length > 0 && <span>{report.codes.join(' / ')}</span>}</p>
         </header>
-        <ReportContentView content={report.content} />
+        <ReportContentView content={report.content} report={report} />
       </article>
       : !list?.reports.length ? <div className="panel reports-state"><span className="reports-state-icon">⌕</span><h2>{(location.q || location.type || location.date) ? '没有找到相关报告' : '还没有归档报告'}</h2><p>{(location.q || location.type || location.date) ? '试试调整关键词或筛选条件。' : '任务报告保存后会出现在这里。'}</p>{(location.q || location.type || location.date) && <button className="secondary-button" onClick={() => navigateReports({ q: '', page: 1, reportId: '', type: '', date: '' })}>查看全部报告</button>}</div>
       : <><div className="reports-list-heading"><h2>报告列表 <span>{list.total} 篇</span></h2><span>{location.q ? `“${location.q}”的搜索结果 · 相关性优先` : '最近生成优先'}</span></div>

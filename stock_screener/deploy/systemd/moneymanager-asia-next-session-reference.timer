@@ -1,0 +1,10 @@
+[Unit]
+Description=Capture SSE and HSI next-session daily reference prices
+
+[Timer]
+OnCalendar=Mon..Fri *-*-* 18:15:00 Asia/Hong_Kong
+AccuracySec=1s
+Unit=moneymanager-asia-next-session@reference.service
+
+[Install]
+WantedBy=timers.target

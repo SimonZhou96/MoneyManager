@@ -1,0 +1,11 @@
+[Unit]
+Description=Reconcile index forecast reports after the capture windows
+
+[Timer]
+OnCalendar=Mon..Fri *-*-* 09:22:00 Asia/Hong_Kong
+OnCalendar=Mon..Fri *-*-* 18:17:00 Asia/Hong_Kong
+OnCalendar=Mon..Fri *-*-* 09:22:00 America/New_York
+Persistent=true
+
+[Install]
+WantedBy=timers.target

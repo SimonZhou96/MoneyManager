@@ -49,15 +49,16 @@ export function IndexOutlook({ symbol }: { symbol: string }) {
   }
 
   const active = job?.status === 'queued' || job?.status === 'running'
+  const nextSession = symbol === '000001.SS' || symbol === '^HSI'
   const reportUrl = job?.report_id
     ? '?page=reports&report_id=' + encodeURIComponent(job.report_id)
     : ''
 
   return <section className="panel">
     <h2>AI 指数助手</h2>
-    <p>分析未来 5 个交易日的方向、参考收盘点位和盘中上下行点位。</p>
+    <p>{nextSession ? '预测下一交易日的开盘价、收盘价和收盘相对昨收的涨跌。' : '分析未来 5 个交易日的方向、参考收盘点位和盘中上下行点位。'}</p>
     <button className="primary" type="button" onClick={submit} disabled={loading || submitting || active}>
-      {submitting ? '正在提交…' : job?.status === 'failed' ? '重试生成' : '生成未来一周报告'}
+      {submitting ? '正在提交…' : job?.status === 'failed' ? '重试生成' : nextSession ? '生成次日预测' : '生成未来一周报告'}
     </button>
     <div role="status">
       {loading && <p>正在读取最近任务…</p>}

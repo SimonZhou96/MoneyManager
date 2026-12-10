@@ -86,6 +86,6 @@ export function IndexAnalysisPage({ symbol, onSelect }: { symbol: string; onSele
       }}>
         {items.map(entry => <option key={entry.symbol} value={entry.symbol}>{entry.name}</option>)}
       </select></label><IndexHistory key={'IndexHistory:' + symbol} item={item} />
-        <IndexOutlook key={'IndexOutlook:' + symbol} symbol={symbol} /></>}
+        {!['000001.SS', '^HSI', '^NDX'].includes(symbol) && <IndexOutlook key={'IndexOutlook:' + symbol} symbol={symbol} />}</>}
   </>
 }

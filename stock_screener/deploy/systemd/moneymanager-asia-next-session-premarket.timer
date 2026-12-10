@@ -1,0 +1,10 @@
+[Unit]
+Description=Capture SSE and HSI next-session forecasts before 09:20
+
+[Timer]
+OnCalendar=Mon..Fri *-*-* 09:18:00 Asia/Hong_Kong
+AccuracySec=1s
+Unit=moneymanager-asia-next-session@premarket.service
+
+[Install]
+WantedBy=timers.target

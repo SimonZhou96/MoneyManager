@@ -20,6 +20,7 @@ _REPORT_COLUMNS = (
     "names_json", "passed_count", "generated_at", "task_date", "timeframe", "chain_key",
     "content_json", "content_text", "search_tokens", "revision",
 )
+PUBLISHED_INDEX_FORECAST = "published_index_forecast"
 
 
 class ReportTextAnalyzer:
@@ -92,10 +93,10 @@ class MySqlReportRepository:
 
     @staticmethod
     def _visibility(user_id):
-        return """(task_type <> 'index_outlook' OR EXISTS (
+        return """(task_type <> 'index_outlook' OR chain_key=%s OR EXISTS (
             SELECT 1 FROM index_outlook_jobs
             WHERE job_id=screening_reports.task_id AND user_id=%s AND status='succeeded'
-        ))""", [user_id]
+        ))""", [PUBLISHED_INDEX_FORECAST, user_id]
 
     def get(self, report_id: str, *, user_id=None) -> dict | None:
         visibility, params = self._visibility(user_id)
