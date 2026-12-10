@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { api } from '../../../api'
 
-export type PublishedForecast = {
+type LegacyForecast = {
   session: string
   status: 'reference' | 'ready'
   model: 'daily' | 'hsi_futures' | 'nq'
@@ -14,6 +14,16 @@ export type PublishedForecast = {
   close_signal: boolean
 }
 
+type RangeForecast = {
+  session: string
+  base_date: string
+  previous_close: number
+  model: 'next-session-range-v1'
+  high: number
+  low: number
+}
+export type PublishedForecast = LegacyForecast | RangeForecast
+
 type ForecastRow = { symbol: string; name: string; session: string; report_id: string | null; forecast: PublishedForecast | null }
 
 function points(value: number) {
@@ -21,22 +31,34 @@ function points(value: number) {
 }
 
 export function ForecastTable({ rows }: { rows: ForecastRow[] }) {
+  const legacy = rows.some(row => row.forecast && 'open' in row.forecast)
   return <div className="table-wrap"><table aria-label="指数次日预测">
-    <thead><tr><th scope="col">指数</th><th scope="col">预测交易日</th><th scope="col">预计开盘</th>
-      <th scope="col">预计收盘</th><th scope="col">收盘较昨收</th><th scope="col">数据状态</th></tr></thead>
-    <tbody>{rows.map(({ symbol, name, session, report_id, forecast }) => <tr key={symbol}>
-      <th scope="row">{report_id ? <a href={'?page=reports&report_id=' + encodeURIComponent(report_id)}>{name}</a> : name}</th>
-      <td>{session}</td>
-      <td>{forecast ? points(forecast.open) : '—'}</td>
-      <td>{forecast ? points(forecast.close) : '—'}</td>
-      <td>{forecast ? <>
-        {forecast.close_direction} {Math.abs(forecast.close_change_pct).toFixed(2)}%
-        {!forecast.close_signal && <small>（未达信号门槛）</small>}
-      </> : '—'}</td>
-      <td>{!forecast ? '等待预测' : forecast.status === 'reference' ? '日线参考'
-        : forecast.model === 'nq' ? 'NQ 盘前预测' : forecast.model === 'hsi_futures' ? '恒指期货盘前预测'
-          : symbol === '000001.SS' ? '日线盘前预测' : '日线盘前预测（期货数据缺失）'}</td>
-    </tr>)}</tbody>
+    <thead><tr><th scope="col">指数</th><th scope="col">预测交易日</th>
+      <th scope="col">{legacy ? '预计开盘' : '预计最高价'}</th>
+      <th scope="col">{legacy ? '预计收盘' : '预计最低价'}</th>
+      {legacy && <><th scope="col">收盘较昨收</th><th scope="col">数据状态</th></>}
+    </tr></thead>
+    <tbody>{rows.map(({ symbol, name, session, report_id, forecast }) => {
+      const archived = forecast && 'open' in forecast ? forecast : null
+      const range = forecast && 'high' in forecast ? forecast : null
+      return <tr key={symbol}>
+        <th scope="row">{report_id ? <a href={'?page=reports&report_id=' + encodeURIComponent(report_id)}>{name}</a> : name}</th>
+        <td>{session}</td>
+        {forecast ? <>
+          <td>{range ? points(range.high) : archived ? points(archived.open) : '—'}</td>
+          <td>{range ? points(range.low) : archived ? points(archived.close) : '—'}</td>
+          {legacy && <>
+            <td>{archived ? <>
+              {archived.close_direction} {Math.abs(archived.close_change_pct).toFixed(2)}%
+              {!archived.close_signal && <small>（未达信号门槛）</small>}
+            </> : '—'}</td>
+            <td>{archived?.status === 'reference' ? '日线参考'
+              : archived?.model === 'nq' ? 'NQ 盘前预测'
+                : archived?.model === 'hsi_futures' ? '恒指期货盘前预测' : '日线预测'}</td>
+          </>}
+        </> : <td colSpan={legacy ? 4 : 2}>等待预测</td>}
+      </tr>
+    })}</tbody>
   </table></div>
 }
 

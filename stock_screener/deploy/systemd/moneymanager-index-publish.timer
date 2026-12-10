@@ -1,5 +1,5 @@
 [Unit]
-Description=Reconcile index forecast reports after the capture windows
+Description=Publish next-session index forecasts on weekdays
 
 [Timer]
 OnCalendar=Mon..Fri *-*-* 09:22:00 Asia/Hong_Kong

@@ -168,7 +168,10 @@ class MySqlReportRepository:
                 JOIN screening_reports r ON r.report_id=j.report_id COLLATE utf8mb4_0900_ai_ci
                 WHERE j.user_id=%s AND j.symbol=%s AND j.status='succeeded'
                   AND JSON_UNQUOTE(JSON_EXTRACT(r.content_json, '$.index_news_trial.version'))=%s
-                  AND JSON_UNQUOTE(JSON_EXTRACT(r.content_json, '$.index_outlook.method_version'))=%s
+                  AND COALESCE(
+                      JSON_UNQUOTE(JSON_EXTRACT(r.content_json, '$.index_news_trial.baseline_method_version')),
+                      JSON_UNQUOTE(JSON_EXTRACT(r.content_json, '$.index_outlook.method_version'))
+                  )=%s
                   AND JSON_UNQUOTE(JSON_EXTRACT(r.content_json, '$.index_news_trial.adjusted.direction'))
                       IN ('涨','跌','持平')
                 ORDER BY r.generated_at, r.report_id

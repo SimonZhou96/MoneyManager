@@ -1,10 +1,12 @@
-"""Five-session estimates from completed index bars."""
+"""Shared index forecasts and historical evaluation."""
 from math import comb
+from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
 import exchange_calendars as calendars
+from potential_analysis.macro_timeseries import MacroCache
 
 CALENDARS = {
     "America/New_York": "XNYS", "Asia/Shanghai": "XSHG", "Asia/Hong_Kong": "XHKG",
@@ -15,6 +17,8 @@ HORIZON = 5
 MIN_HISTORY = 252
 MIN_MATCHES = 20
 MODEL_VERSION = "index-outlook-v6"
+RANGE_MODEL_VERSION = "next-session-range-v1"
+RANGE_LOOKBACK = 60
 CALIBRATION_WINDOWS = 26
 DIRECTION_WINDOWS = 104
 MIN_DIRECTION_CLASS = 5
@@ -28,8 +32,16 @@ METHODS = {
     "historical": "历史全样本",
     "similar": "历史相似行情",
 }
+history_cache = MacroCache()
 
-def session_dates(zone, now):
+
+class ForecastSession(NamedTuple):
+    base_date: str
+    target: str
+    calendar: str
+    offset: int
+
+def session_dates(zone, now, *, horizon=HORIZON):
     """Return the completed session, unopened targets, calendar, and skipped sessions."""
     calendar_name = CALENDARS[zone]
     calendar = calendars.get_calendar(calendar_name)
@@ -45,12 +57,102 @@ def session_dates(zone, now):
             latest = calendar.previous_session(latest)
     offset = int(latest != day and calendar.is_session(day) and instant >= calendar.session_open(day))
     future = [calendar.session_offset(latest, i).date().isoformat()
-              for i in range(1 + offset, HORIZON + 1 + offset)]
+              for i in range(1 + offset, horizon + 1 + offset)]
     return latest.date().isoformat(), future, calendar_name, offset
 
 
 def session_has_opened(calendar_name, day, now):
     return pd.Timestamp(now) >= calendars.get_calendar(calendar_name).session_open(day)
+
+
+def next_forecast_session(zone, now):
+    base, targets, calendar, offset = session_dates(zone, now, horizon=1)
+    return ForecastSession(base, targets[0], calendar, offset)
+
+
+def generate_next_index_forecast(symbol, session, load_bars):
+    """Build the quantitative forecast used by both report entry points."""
+    def completed_history():
+        rows, source = load_bars(symbol, period="10y", through=session.base_date)
+        return {"rows": rows, "source": source}
+
+    history = history_cache.get((symbol, session.base_date), completed_history)
+    bars = history["rows"]
+    result = estimate_next_range(bars, session.target, session.calendar)
+    result.update(
+        base_date=session.base_date, sessions=[session.target], calendar=session.calendar,
+        forecast_offset_sessions=session.offset, method_version=RANGE_MODEL_VERSION,
+        history_start=bars[0]["date"], history_source=history["source"],
+    )
+    return result, history
+
+
+def estimate_next_range(bars, target, calendar_name):
+    """Estimate high and low relative to the last completed close at the same lead."""
+    if len(bars) <= RANGE_LOOKBACK:
+        raise ValueError("可用日线不足，暂时无法生成次日高低价预测")
+    prices = pd.DataFrame(bars).set_index("date")[["high", "low", "close"]].astype(float)
+    prices.index = pd.to_datetime(prices.index)
+    if not prices.index.is_monotonic_increasing or not prices.index.is_unique or prices.index[-1] >= pd.Timestamp(target):
+        raise ValueError("可用日线日期重复或顺序错误")
+    calendar = calendars.get_calendar(calendar_name)
+    lead = len(calendar.sessions_in_range(prices.index[-1], target)) - 1
+    known = prices.reindex(calendar.sessions_in_range(prices.index[0], prices.index[-1]))
+    values = prices.to_numpy()
+    if (not np.isfinite(values).all() or (values <= 0).any()
+            or (prices.high < prices.close).any() or (prices.low > prices.close).any()):
+        raise ValueError("可用日线包含无效点位")
+    endpoints = known[["high", "low"]]
+    anchor = known.close.shift(lead)
+    ratios = endpoints.div(anchor, axis=0).dropna()
+    medians = ratios.rolling(RANGE_LOOKBACK).median().reindex(known.index).ffill()
+    latest = medians.iloc[-1]
+    if latest.isna().any():
+        raise ValueError("可用日线不足，暂时无法生成次日高低价预测")
+    base = float(prices.close.iloc[-1])
+    errors = (medians.shift(lead).mul(anchor, axis=0) - endpoints).abs().dropna().tail(252)
+    close = prices.close
+    previous = close.shift()
+    true_range = pd.concat([prices.high - prices.low, (prices.high - previous).abs(),
+                            (prices.low - previous).abs()], axis=1).max(axis=1)
+    result = {
+        "base_close": round(base, 2),
+        "range_forecast": {
+            "date": target, "high": round(float(latest.high) * base, 2),
+            "low": round(float(latest.low) * base, 2), "lookback_sessions": RANGE_LOOKBACK,
+        },
+        "ma20": round(float(close.tail(20).mean()), 2), "ma60": round(float(close.tail(60).mean()), 2),
+        "move5_pct": round(float(close.iloc[-1] / close.iloc[-6] - 1) * 100, 2),
+        "atr_pct": round(float(true_range.ewm(alpha=1 / 14, adjust=False).mean().iloc[-1]) / base * 100, 2),
+    }
+    if not errors.empty:
+        result["range_backtest"] = {
+            "sessions": len(errors), "from_date": errors.index[0].date().isoformat(),
+            "through_date": errors.index[-1].date().isoformat(),
+            "high_mae": round(float(errors.high.mean()), 2), "low_mae": round(float(errors.low.mean()), 2),
+        }
+    return result
+
+
+def evaluate_previous_ranges(reports, bars, calendar_name):
+    calendar = calendars.get_calendar(calendar_name)
+    actual = {bar["date"]: bar for bar in bars if bar.get("high") is not None and bar.get("low") is not None}
+    results = {}
+    for report in sorted(reports, key=lambda item: str(item.get("generated_at") or "")):
+        prediction = (report.get("forecast") or {}).get("range_forecast")
+        if not prediction or not report.get("generated_at"):
+            continue
+        day = prediction["date"]
+        if day in results or day not in actual or not calendar.is_session(day):
+            continue
+        if pd.to_datetime(report["generated_at"], utc=True) >= calendar.session_open(day):
+            continue
+        high, low = actual[day]["high"], actual[day]["low"]
+        results[day] = {
+            "report_id": report["report_id"], "date": day, "actual_high": high, "actual_low": low,
+            "high_error": round(prediction["high"] - high, 2), "low_error": round(prediction["low"] - low, 2),
+        }
+    return list(results.values())
 
 
 def _historical_paths(end, quotes, regime, atr, move, offset=0):
@@ -204,6 +306,12 @@ def _intraday_outlook(quotes, offset):
                 direction = DIRECTION_LABELS[rules[method][end]]
         forecasts.append((direction, evidence))
     return forecasts
+
+
+def next_intraday_direction(bars, offset):
+    """Retain the existing baseline for the separate Nasdaq news trial."""
+    quotes = pd.DataFrame(bars)[["open", "close"]].to_numpy(dtype=float)
+    return _intraday_outlook(quotes, offset)[0][0]
 
 
 def estimate(bars, sessions, *, offset=0):

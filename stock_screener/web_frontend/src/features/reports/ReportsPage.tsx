@@ -84,6 +84,12 @@ type IndexOutlookContent = {
   }
 }
 type DirectionRecall = { hits: number; count: number; accuracy_pct: number | null }
+type NextRangeContent = Pick<IndexOutlookContent, 'base_date' | 'base_close' | 'history_source' | 'calendar_note'> & {
+  range_forecast: { date: string; high: number; low: number; lookback_sessions: number }
+  range_backtest?: { sessions: number; from_date: string; through_date: string; high_mae: number; low_mae: number }
+  completed_review?: { report_id: string; date: string; actual_high: number; actual_low: number;
+    high_error: number; low_error: number }[]
+}
 type NewsTrialScore = {
   direction_by_class: Record<'up' | 'down' | 'flat', DirectionRecall>
   balanced_accuracy_pct: number | null
@@ -105,7 +111,7 @@ type PreviousReport = { report_id: string; task_date: string; summary: string; t
 
 export type ReportContent = {
   index_forecast?: PublishedForecast
-  index_outlook?: IndexOutlookContent
+  index_outlook?: IndexOutlookContent | NextRangeContent
   index_news_trial?: IndexNewsTrial
   explanation?: string
   ai_note?: string
@@ -334,10 +340,61 @@ function IndexOutlookReport({ content, outlook }: { content: ReportContent; outl
       </div>
       <p>这些成绩用于本次选方法。已发布预测的表现要与对应日期的实际行情核对。</p>
     </section>}
+    <IndexReportSources content={content} />
+  </div>
+}
+
+function IndexReportSources({ content }: { content: ReportContent }) {
+  return <>
     <IndexReportNews title="分析时的官方宏观消息" items={content.news} unavailable={content.unavailable_sources} />
     {content.media_news && <IndexReportNews title="分析时的媒体报道" items={content.media_news.items}
       unavailable={content.media_news.unavailable_sources} partial={content.media_news.status === 'partial'} stale={content.media_news.status === 'stale'} />}
     <PreviousReports reports={content.previous_reports} />
+  </>
+}
+
+function NextRangeReport({ content, outlook }: { content: ReportContent; outlook: NextRangeContent }) {
+  const forecast = outlook.range_forecast
+  const backtest = outlook.range_backtest
+  const points = (value: number) => value.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' 点'
+  return <div className="report-structured">
+    <section className="report-content-section">
+      <h3>下一交易日高低价预测</h3>
+      <p>{forecast.date} · 基准收盘 {outlook.base_date} · {points(outlook.base_close)}</p>
+      <dl className="report-facts">
+        <div><dt>预计最高价</dt><dd>{points(forecast.high)}</dd></div>
+        <div><dt>预计最低价</dt><dd>{points(forecast.low)}</dd></div>
+      </dl>
+      <p>取最近 {forecast.lookback_sessions} 个有效交易日的高低价相对基准收盘的变动中位数。{outlook.history_source && '行情来源为 ' + outlook.history_source + '。'}</p>
+      {outlook.calendar_note && <p>{outlook.calendar_note}</p>}
+    </section>
+    {backtest && <section className="report-content-section">
+      <h3>历史滚动误差</h3>
+      <p>{backtest.from_date} 至 {backtest.through_date} · {backtest.sessions} 个交易日</p>
+      <dl className="report-facts">
+        <div><dt>最高价平均绝对误差</dt><dd>{points(backtest.high_mae)}</dd></div>
+        <div><dt>最低价平均绝对误差</dt><dd>{points(backtest.low_mae)}</dd></div>
+      </dl>
+    </section>}
+    {!!outlook.completed_review?.length && <section className="report-content-section">
+      <h3>已发预测与实际行情</h3>
+      <p>误差为预测值减去实际值。</p>
+      <div className="table-wrap"><table aria-label="已发预测与实际高低价">
+        <thead><tr><th scope="col">交易日</th><th scope="col">实际最高价</th><th scope="col">最高价误差</th>
+          <th scope="col">实际最低价</th><th scope="col">最低价误差</th></tr></thead>
+        <tbody>{outlook.completed_review.map(row => <tr key={row.date}>
+          <td>{row.date}</td><td>{points(row.actual_high)}</td><td>{points(row.high_error)}</td>
+          <td>{points(row.actual_low)}</td><td>{points(row.low_error)}</td>
+        </tr>)}</tbody>
+      </table></div>
+    </section>}
+    {content.index_news_trial && <IndexNewsComparison trial={content.index_news_trial} />}
+    {(content.explanation || content.ai_note) && <section className="report-content-section">
+      <h3>AI 市场解读</h3>
+      {content.explanation && <p style={{ whiteSpace: 'pre-wrap' }}>{content.explanation}</p>}
+      {content.ai_note && <p>{content.ai_note}</p>}
+    </section>}
+    <IndexReportSources content={content} />
   </div>
 }
 
@@ -352,7 +409,9 @@ function ReportContentView({ content, report }: { content?: ReportContent; repor
                               session: forecast.session, forecast }]} />
     </section>
   }
-  if (content.index_outlook) return <IndexOutlookReport content={content} outlook={content.index_outlook} />
+  if (content.index_outlook) return 'range_forecast' in content.index_outlook
+    ? <NextRangeReport content={content} outlook={content.index_outlook} />
+    : <IndexOutlookReport content={content} outlook={content.index_outlook} />
   const context = content.instrument_context
   return <div className="report-structured">
     <section className="report-content-section"><h3>任务概况</h3>

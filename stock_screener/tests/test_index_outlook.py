@@ -2,11 +2,12 @@ from datetime import datetime
 from unittest import TestCase
 from unittest.mock import patch
 
+import exchange_calendars as calendars
 import numpy as np
 
 from web.index_outlook import (
     _calibrate, _direction_p_value, _historical_paths, _intraday_outlook, direction_metrics, estimate,
-    evaluate_previous_forecasts, session_dates,
+    estimate_next_range, evaluate_previous_forecasts, evaluate_previous_ranges, session_dates,
 )
 
 
@@ -29,6 +30,43 @@ class IndexOutlookTest(TestCase):
                 actual_base, sessions, _, offset = session_dates(zone, datetime.fromisoformat(instant))
                 self.assertEqual((actual_base, sessions[0], offset), (base, first_target, expected_offset))
                 self.assertEqual(len(sessions), 5)
+                self.assertEqual(session_dates(zone, datetime.fromisoformat(instant), horizon=1),
+                                 (base, [first_target], session_dates(zone, datetime.fromisoformat(instant))[2],
+                                  expected_offset))
+
+    def test_next_range_rolls_forward_at_the_matching_lead(self):
+        calendar = calendars.get_calendar("XSHG")
+        sessions = calendar.sessions_in_range("2026-06-01", "2026-12-08")
+        bars = []
+        for i, day in enumerate(sessions[:-2]):
+            close = 100 * 1.01 ** i
+            bars.append({"date": day.date().isoformat(), "close": close, "high": close * 1.02, "low": close * .98})
+        for lead, target in enumerate(sessions[-2:], start=1):
+            with self.subTest(lead=lead):
+                result = estimate_next_range(bars, target.date().isoformat(), "XSHG")
+                forecast = result["range_forecast"]
+                self.assertEqual(forecast, {
+                    "date": target.date().isoformat(), "high": round(bars[-1]["high"] * 1.01 ** lead, 2),
+                    "low": round(bars[-1]["low"] * 1.01 ** lead, 2), "lookback_sessions": 60,
+                })
+                self.assertEqual(result["range_backtest"]["high_mae"], 0)
+                self.assertEqual(result["range_backtest"]["low_mae"], 0)
+
+    def test_range_review_keeps_first_preopen_forecast_and_skips_unrealized_days(self):
+        def report(report_id, issued, day, high):
+            return {"report_id": report_id, "generated_at": issued,
+                    "forecast": {"range_forecast": {"date": day, "high": high, "low": 96}}}
+        reports = [
+            report("second", "2026-12-07T01:29:59Z", "2026-12-07", 104),
+            report("future", "2026-12-07T05:00:00Z", "2026-12-08", 104),
+            report("at-open", "2026-12-04T01:30:00Z", "2026-12-04", 104),
+            report("first", "2026-12-06T05:00:00Z", "2026-12-07", 101),
+        ]
+        bars = [{"date": day, "high": 102, "low": 94} for day in ("2026-12-04", "2026-12-07")]
+        self.assertEqual(evaluate_previous_ranges(reports, bars, "XSHG"), [{
+            "report_id": "first", "date": "2026-12-07", "actual_high": 102, "actual_low": 94,
+            "high_error": -1, "low_error": 2,
+        }])
 
     def test_historical_paths_keep_the_correct_horizon_after_skipping_today(self):
         levels = 100 * 1.02 ** np.arange(80)

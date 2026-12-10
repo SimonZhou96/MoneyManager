@@ -111,7 +111,11 @@ def _rank_reports(reports, current_topics, features, reference_date, *, related=
             "title": str(report.get("title") or "")[:120],
             "match_reasons": reasons,
         }
-        if outlook:
+        if outlook.get("range_forecast"):
+            item["forecast"] = {"base_close": outlook.get("base_close"), "range_forecast": outlook["range_forecast"]}
+            if not related:
+                item["generated_at"] = report.get("generated_at")
+        elif outlook:
             item["forecast"] = {key: outlook.get(key) for key in (
                 "direction", "base_close", "reference_close", "upper_level", "lower_level", "sessions",
             )}
