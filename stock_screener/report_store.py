@@ -111,6 +111,28 @@ class MySqlReportRepository:
             raise BusinessError("REPORT_STORE_UNAVAILABLE", "报告详情读取暂不可用，请稍后重试") from exc
         return _row_to_report(row) if row else None
 
+    def index_range_coverage(self, report_prefix, target, issued):
+        """Coverage over the latest distinct settled dates for one published index."""
+        with self.database.conn.cursor() as cursor:
+            cursor.execute(
+                """SELECT JSON_EXTRACT(content_json, '$.index_forecast.range_shadow_review'),
+                          JSON_UNQUOTE(JSON_EXTRACT(content_json, '$.index_forecast.base_date'))
+                   FROM screening_reports
+                   WHERE chain_key=%s AND report_id LIKE %s AND task_date<=%s
+                     AND generated_at<%s
+                     AND JSON_TYPE(JSON_EXTRACT(content_json, '$.index_forecast.range_shadow_review'))='OBJECT'
+                   ORDER BY task_date DESC, generated_at DESC, report_id DESC""",
+                (PUBLISHED_INDEX_FORECAST, report_prefix + "%", _mysql_date(target), _mysql_datetime(issued)),
+            )
+            settled = {}
+            for raw_review, base_date in cursor:
+                review = _decode_json(raw_review)
+                day, covered = review.get("date"), review.get("har_covered")
+                if isinstance(day, str) and day == base_date and day < target and isinstance(covered, bool):
+                    settled.setdefault(day, covered)
+        recent = sorted(settled, reverse=True)[:252]
+        return sum(settled[day] for day in recent) / len(recent) if recent else None
+
     def recent_for_instrument(self, task_type, user_id, market, code, before, *, timeframe=None,
                               keywords="", additional_indexes=(), limit=3, generated_before=None,
                               since=None, include_reference_date=False):

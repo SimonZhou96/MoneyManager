@@ -1,9 +1,12 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
+from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
 from potential_analysis.macro_timeseries import MacroCache
+from report_store import MySqlReportRepository
 from web import index_outlook
+from web.index_range_shadow import SHADOW_VERSION
 from web.published_index_forecasts import latest_forecasts, publish, report_id
 
 
@@ -48,3 +51,47 @@ class PublishedIndexForecastTest(TestCase):
             issued = publish(store, now, load_bars, clock=clock)
         self.assertNotIn(report_id("SSE", "2026-12-08"), issued)
         self.assertNotIn(report_id("HSI", "2026-12-08"), issued)
+
+    def test_v2_is_market_specific_and_requires_a_ready_har_for_the_target(self):
+        now = datetime(2026, 12, 8, tzinfo=timezone.utc)
+        store = Mock()
+        store.get.return_value = None
+        store.index_range_coverage.return_value = .8
+
+        def generated(symbol, session, *_args, **_kwargs):
+            shadow = {"status": "ready", "date": session.target, "model": SHADOW_VERSION,
+                      "sigma_forecast": .02, "interval_80": {"low": 95, "high": 105},
+                      "expected_high": 103, "expected_low": 98}
+            if symbol == "^HSI":
+                shadow["status"] = "insufficient_history"
+            return {"base_close": 100, "base_date": session.base_date, "range_forecast": {"high": 102, "low": 97},
+                    "method_version": "next-session-range-v1", "history_source": "fixture",
+                    "range_shadow": shadow}, {"rows": []}
+
+        with patch("web.published_index_forecasts.generate_next_index_forecast", side_effect=generated):
+            publish(store, now, Mock(), clock=lambda: now, v2_markets={"SSE", "HSI"})
+        sse, hsi, ndx = [call.args[0]["content"]["index_forecast"] for call in store.save.call_args_list]
+        self.assertEqual((sse["model"], sse["high"], sse["expected_high"], sse["coverage_252"]),
+                         ("next-session-range-v2", 102, 103, .8))
+        for forecast in (hsi, ndx):
+            self.assertEqual(forecast["model"], "next-session-range-v1")
+            self.assertNotIn("coverage_252", forecast)
+        store.index_range_coverage.assert_called_once_with("index-range-forecast-sse-", sse["session"], now)
+
+    def test_coverage_counts_only_the_latest_252_distinct_settled_dates(self):
+        from unittest.mock import MagicMock
+
+        target = date(2026, 12, 8)
+        cursor = MagicMock()
+        cursor.__enter__.return_value = cursor
+        rows = [(dict(date=target.isoformat(), har_covered=False), target.isoformat())]
+        for offset in range(1, 255):
+            day = (target - timedelta(days=offset)).isoformat()
+            rows.append((dict(date=day, har_covered=offset <= 251), day))
+            if offset == 1:
+                rows.append((dict(date=day, har_covered=False), day))
+        cursor.__iter__.return_value = iter(rows)
+        db = SimpleNamespace(conn=SimpleNamespace(cursor=lambda: cursor))
+        coverage = MySqlReportRepository(db).index_range_coverage(
+            "index-range-forecast-sse-", target.isoformat(), datetime(2026, 12, 8, tzinfo=timezone.utc))
+        self.assertEqual(coverage, 251 / 252)

@@ -1,6 +1,7 @@
 """Publish next-session index highs and lows as shared, searchable reports."""
 from datetime import datetime, timezone
 import logging
+import os
 from zoneinfo import ZoneInfo
 
 import pandas as pd
@@ -9,7 +10,7 @@ from db import MarketDatabase
 from report_store import MySqlReportRepository, PUBLISHED_INDEX_FORECAST
 from .config import mysql_config_from_env
 from .index_outlook import generate_next_index_forecast, next_forecast_session, session_has_opened
-from .index_range_shadow import compare_actual
+from .index_range_shadow import SHADOW_VERSION, compare_actual
 
 MARKETS = {
     "SSE": ("000001.SS", "上证综指", "CN", "Asia/Shanghai"),
@@ -36,7 +37,8 @@ def latest_forecasts(store, instant):
     return rows
 
 
-def publish(store, now, load_bars, *, load_extended=None, clock=lambda: datetime.now(timezone.utc)):
+def publish(store, now, load_bars, *, load_extended=None, v2_markets=(),
+            clock=lambda: datetime.now(timezone.utc)):
     published = []
     for market, (symbol, name, region, zone) in MARKETS.items():
         session = next_forecast_session(zone, now)
@@ -62,8 +64,19 @@ def publish(store, now, load_bars, *, load_extended=None, clock=lambda: datetime
             "high": point["high"], "low": point["low"], "model": result["method_version"],
             "history_source": result["history_source"],
         }
-        if result.get("range_shadow"):
-            forecast["range_shadow"] = result["range_shadow"]
+        shadow = result.get("range_shadow")
+        if shadow:
+            forecast["range_shadow"] = shadow
+            if (market in v2_markets and shadow.get("status") == "ready"
+                    and shadow.get("model") == SHADOW_VERSION and shadow.get("date") == day):
+                try:
+                    coverage = store.index_range_coverage(f"index-range-forecast-{market.lower()}-", day, issued)
+                except Exception:
+                    logger.warning("Unable to read archived index coverage for %s", market, exc_info=True)
+                    coverage = None
+                forecast.update({field: shadow[field] for field in
+                                 ("sigma_forecast", "interval_80", "expected_high", "expected_low")})
+                forecast.update(model="next-session-range-v2", coverage_252=coverage)
         previous = store.get(report_id(market, session.base_date))
         if previous and previous.get("generated_at"):
             observed = pd.to_datetime(previous["generated_at"], utc=True)
@@ -75,7 +88,8 @@ def publish(store, now, load_bars, *, load_extended=None, clock=lambda: datetime
         store.save({
             "report_id": key, "task_id": key, "task_type": "index_outlook", "chain_key": PUBLISHED_INDEX_FORECAST,
             "title": f"{name} · 次日高低价预测 · {day}",
-            "summary": f"预计最高 {point['high']:,.2f} 点，预计最低 {point['low']:,.2f} 点。",
+            "summary": (f"预计最高 {forecast.get('expected_high', point['high']):,.2f} 点，"
+                        f"预计最低 {forecast.get('expected_low', point['low']):,.2f} 点。"),
             "task_date": day, "timeframe": "1 个交易日", "generated_at": issued,
             "markets": [region], "codes": [symbol], "names": [name, "纳斯达克100"] if market == "NDX" else [name],
             "content": {"schema_version": 1, "index_forecast": forecast},
@@ -97,7 +111,9 @@ def main():
         if acquired != 1:
             return
         try:
-            publish(MySqlReportRepository(db), datetime.now(timezone.utc), load_bars, load_extended=load_bars)
+            v2_markets = {value.strip().upper() for value in os.environ.get("INDEX_RANGE_V2_MARKETS", "").split(",")}
+            publish(MySqlReportRepository(db), datetime.now(timezone.utc), load_bars,
+                    load_extended=load_bars, v2_markets=v2_markets)
         finally:
             with db.conn.cursor() as cursor:
                 cursor.execute("SELECT RELEASE_LOCK(%s)", (PUBLISH_LOCK,))

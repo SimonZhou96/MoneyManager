@@ -47,7 +47,7 @@ def signal_days(sessions, frequency):
 
 
 def simulate(bars, predictions, sessions, market, top_n, *, retain_rank=None, fees=None,
-             frequency="weekly", target_selector=None, prepared_prices=None):
+             frequency="weekly", target_selector=None, prepared_prices=None, valuation_sessions=None):
     opening, marks, trade_open, trade_prev = (
         prepare_prices(bars, sessions, market) if prepared_prices is None else prepared_prices
     )
@@ -56,12 +56,23 @@ def simulate(bars, predictions, sessions, market, top_n, *, retain_rank=None, fe
                  for date, group in predictions.groupby("date")}
     cash, units = 1., pd.Series(0., index=opening.columns)
     records = []
+    valuations = iter(()) if valuation_sessions is None else iter(sorted(set(valuation_sessions)))
+    valuation = next(valuations, None)
+
+    def add_valuations(before):
+        nonlocal valuation
+        while valuation is not None and (before is None or valuation < before):
+            nav = float(cash + (units * marks.loc[valuation].fillna(0)).sum())
+            records.append({"entry": valuation, "nav": nav, "cost": 0., "turnover": 0.})
+            valuation = next(valuations, None)
+
     buy_rate, sell_rate = FEES[market] if fees is None else fees
     for signal in signals:
         rank = direction.get(signal)
         if not rank or signal == sessions[-1]:
             continue
         entry = sessions[sessions.get_loc(signal) + 1]
+        add_valuations(entry)
         mark = marks.loc[entry].fillna(0)
         price = opening.loc[entry]
         buyable, sellable = opening_restrictions(trade_open.loc[entry], trade_prev.loc[entry], market)
@@ -86,6 +97,9 @@ def simulate(bars, predictions, sessions, market, top_n, *, retain_rank=None, fe
         records.append({"entry": entry, "nav": wealth - cost, "cost": cost,
                         "turnover": float(buys.sum() + sells.sum()) / wealth,
                         "targets": len(selected), "eligible": len(rank)})
+        if valuation == entry:
+            valuation = next(valuations, None)
+    add_valuations(None)
     columns = ["entry", "nav", "cost", "turnover", "targets", "eligible"]
     return pd.DataFrame(records, columns=columns).set_index("entry")
 
