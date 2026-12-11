@@ -636,8 +636,30 @@ python -m scripts.run_csi1000_exclusion \
   --output "$folder/replay-june-corrected"
 ```
 
+### 11.24 前四轮结案与第五轮入口
+
+2026-12-11 起，以下方向停止投入，数据、脚本和结果保留。逐项的结案依据和重开条件见[台账 §6](quant-research-ledger.md#6-结案的方向2026-12-11)。
+
+| 方向 | 依据的结果 |
+| --- | --- |
+| 美股日线量价排序 | §11.15，Rank IC 0.0058，零费率也无超额 |
+| 港股日线量价组合 | §11.15，盈亏平衡费率 4.27 bp，实际单边 23 bp |
+| A 股日线量价的 Top N 选股及模型改进 | §11.15、§11.19，最好的净 IR 为 +0.193 |
+| A 股量价剔除型组合，含中证 1000 | §11.21–§11.23，留出期净 IR −0.038 和 −0.33 至 −0.35 |
+| A 股量价的降换手变体 H1、H3、H7 | [H1、H3、H6 与 H7 规格](quant-research-h1-h7-spec.md) |
+| 财报信号叠加量价排序 | §11.16，净收益差区间含零 |
+| HAR 波动目标仓位用于增厚收益 H8 | [H8 规格](quant-research-h8-spec.md) |
+| 美股、港股盈利意外及 H9 | §11.15、[H4 与 H9 规格](quant-research-h4-h9-spec.md) |
+| A 股业绩预告的东财快照口径 H4 | 同上，由 H13 换来源重做 |
+
+继续进行的是指数区间 HAR 的生产前向验收（§11.14）和 H2 底部分组观测。
+
+第五轮的 H10 至 H16 写在[第五轮研究规格](quant-research-h10-h16-spec.md)。
+
+**文档分工。** 此后量化研究的每次更新都先写进规格：共用口径和跨思路的结论写本文，单条思路的方法、冻结配置、结果和验收状态写它的分项规格。台账只做汇总登记，路线图只保留顺序和 HAR 接入进度，两者不记录方法和结果的细节。
+
 ## 12. 研究台账
 
 全部研究思路、数据集、收益结果和原因分析的汇总登记在[量化研究台账](quant-research-ledger.md)。新思路开跑前先在台账登记，跑完后回填结果。
 
-第四轮分项规格和留档见 [H1、H3、H6 与 H7](quant-research-h1-h7-spec.md)、[H2 底部分组观测](quant-research-h2-spec.md)、[H4 与 H9 原件核验](quant-research-h4-h9-spec.md) 和 [H8 三市场回放](quant-research-h8-spec.md)。
+第四轮分项规格和留档见 [H1、H3、H6 与 H7](quant-research-h1-h7-spec.md)、[H2 底部分组观测](quant-research-h2-spec.md)、[H4 与 H9 原件核验](quant-research-h4-h9-spec.md)、[H8 三市场回放](quant-research-h8-spec.md) 和 [第五轮 H10 至 H16](quant-research-h10-h16-spec.md)。
