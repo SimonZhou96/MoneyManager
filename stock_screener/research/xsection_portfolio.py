@@ -47,7 +47,8 @@ def signal_days(sessions, frequency):
 
 
 def simulate(bars, predictions, sessions, market, top_n, *, retain_rank=None, fees=None,
-             frequency="weekly", target_selector=None, prepared_prices=None, valuation_sessions=None):
+             frequency="weekly", target_selector=None, prepared_prices=None, valuation_sessions=None,
+             opening_eligibility=None):
     opening, marks, trade_open, trade_prev = (
         prepare_prices(bars, sessions, market) if prepared_prices is None else prepared_prices
     )
@@ -75,7 +76,9 @@ def simulate(bars, predictions, sessions, market, top_n, *, retain_rank=None, fe
         add_valuations(entry)
         mark = marks.loc[entry].fillna(0)
         price = opening.loc[entry]
-        buyable, sellable = opening_restrictions(trade_open.loc[entry], trade_prev.loc[entry], market)
+        raw_price, reference = trade_open.loc[entry], trade_prev.loc[entry]
+        buyable, sellable = (opening_restrictions(raw_price, reference, market) if opening_eligibility is None
+                             else opening_eligibility(entry, raw_price, reference))
         buyable &= price.notna()
         sellable &= price.notna()
         positions = units * mark

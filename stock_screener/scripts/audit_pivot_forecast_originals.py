@@ -10,13 +10,12 @@ import unicodedata
 
 import pandas as pd
 import requests
-from pypdf import PdfReader
 
 from scripts.fetch_a_pivot_originals import HOST, STATIC
 
 SIGNS = {"预增", "扭亏", "预减", "首亏"}
 EXCLUDES = ("修正", "更正", "补充", "取消")
-AMOUNTS = re.compile(r"(?<![\d.])[-+−－]?[\d,]+(?:\.\d+)?\s*(亿元|万元|元)")
+AMOUNTS = re.compile(r"(?<![\d.])[-+−－]?[\d,]+(?:\.\d+)?\s*(亿元|百万元|万元|元)")
 
 
 def sample(path):
@@ -99,13 +98,15 @@ def check_amounts(text, low, high):
             amount = float(number.replace(",", "").replace("−", "-").replace("－", "-"))
             if loss:
                 amount = -abs(amount)
-            values.append(amount * {"亿元": 1e8, "万元": 1e4, "元": 1}[match[1]])
+            values.append(amount * {"亿元": 1e8, "百万元": 1e6, "万元": 1e4, "元": 1}[match[1]])
         if all(any(abs(value - expected) <= .01 for value in values) for expected in (low, high)):
             return True
     return False
 
 
 def run(disclosures, output, stock_master):
+    from pypdf import PdfReader
+
     output.mkdir(parents=True, exist_ok=True)
     orgs = {item["code"]: item["orgId"] for item in json.loads(stock_master.read_text())["stockList"]}
     records = []
