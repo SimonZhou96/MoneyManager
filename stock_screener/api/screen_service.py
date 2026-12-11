@@ -489,6 +489,22 @@ def run_screening_task(
             ) or len(strategy_chain.list_strategizers()) > 0
 
         needs_kline = needs_kline or kline_callback is not None
+        research_snapshot = None
+        research_directory = os.getenv("RESEARCH_FULL_POOL_SNAPSHOT_DIR")
+        if (research_directory and market == "A" and timeframe == "1d"
+                and is_unified_bullish_top20 and params.get("pool_types")):
+            try:
+                from research.full_pool_snapshot import FullPoolSnapshot
+
+                research_task = db.get_task_by_id(task_id)
+                if research_task and research_task["check_date"]:
+                    research_snapshot = FullPoolSnapshot(
+                        research_directory, task_id, research_task["check_date"],
+                        [stock.code for stock in stock_infos], params["pool_types"],
+                    )
+            except Exception as exc:
+                print(f"[研究快照] 初始化失败: {exc}")
+
         # 创建 K 线获取器。云端优先读 DB 缓存；本地脚本可通过环境变量继续连接 Futu OpenD。
         fetchers = None
         quote_ctx = None
@@ -627,6 +643,11 @@ def run_screening_task(
                         if df is not None and not df.empty:
                             si.kline_df = df
                             kline_fetched = True
+                            if research_snapshot is not None:
+                                try:
+                                    research_snapshot.capture(si.code, df, fetcher.get_name())
+                                except Exception as exc:
+                                    print(f"[研究快照] {si.code} 归档失败: {exc}")
                             if verbose:
                                 print(f"[{i}/{total_count}] 📊 {si.code} - 获取 K 线成功 ({fetcher.get_name()}, {len(df)} 根)")
                             break
@@ -1042,6 +1063,11 @@ def run_screening_task(
         
         # 更新任务状态和最终统计，供任务详情接口直接展示。
         db.complete_screening_task(task_id, passed_count, failed_count)
+        if research_snapshot is not None:
+            try:
+                research_snapshot.publish([item["code"] for item in selected], research_task["total_count"])
+            except Exception as exc:
+                print(f"[研究快照] 写入失败: {exc}")
     
     except Exception as e:
         print(f"筛选任务失败: {str(e)}")
