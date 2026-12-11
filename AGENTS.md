@@ -13,6 +13,19 @@ No previous sessions found.
   planning, implementation, debugging, review, and verification. Do not
   automatically invoke `superpowers` based on task type or skill descriptions.
 
+# 开发与生产机器规格
+
+核对时间为 2026-12-11 11:18（北京时间）。磁盘余量和容器资源会变化，部署前可在目标机重新核对。
+
+| 环境 | 系统与架构 | CPU | 内存 | 磁盘与运行时 |
+| --- | --- | --- | --- | --- |
+| 本地开发机 | macOS 15.6.1，Intel x86_64 | Intel Core i7-1068NG7，4 核 8 线程 | 32 GiB | 工作区所在数据卷 466 GiB，核对时可用 240 GiB |
+| 本地 Docker 构建环境 | Colima 0.10.3，Linux x86_64 | Docker 可用 6 vCPU | Docker 可用约 7.75 GiB | Docker Engine 29.5.2，构建上下文与镜像使用本机存储 |
+| 生产 ECS | 阿里云上海 `cn-shanghai`，`ecs.e-c1m1.large`，Ubuntu 22.04.5 LTS，Linux x86_64 | Intel Xeon Platinum，2 vCPU | 系统可见 1,736 MiB，Swap 2,047 MiB | 系统盘 40 GiB，核对时可用 6.7 GiB。Docker Engine 29.8.0，Compose 5.5.1 |
+
+- 本地构建的生产镜像使用 `linux/amd64`。生产 ECS 运行 API、Worker、前端、MySQL、Redis 和 OpenD。本地构建、打包、回滚及验收流程见 [ECS 本地包部署技能](.agents/skills/ecs-local-package-deploy/SKILL.md)。
+- 本地归档回放和镜像构建使用开发机。生产机上同时存放服务镜像、回滚镜像和发布包，检查磁盘余量时应计入待上传包及镜像解包空间。
+
 # Stock Screener Rule Engine
 
 This project uses a database-driven rule engine for `MoneyManager/stock_screener`.
