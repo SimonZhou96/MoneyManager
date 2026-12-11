@@ -30,3 +30,5 @@
 H10、H12、H14 按原规格结案，本轮未通过。H12 的增持低涨幅组转为 H17 前向观察。H13 停在历次财报首发金额版本缺口。H15 暂缓期权方向。H11 改做回避标记，和 H2 共用 A 股生产全池快照，待数据覆盖核验后计入有效观察。 [前向快照规格](quant-research-h2-spec.md#h2-与-h11-共用生产快照入口)
 
 可部署思路的部署方式、输出和缺口见[生产部署规格](quant-research-deployment-spec.md)。
+
+第六轮的候选思路见[第六轮候选规格](quant-research-round6-candidates-spec.md)，均未登记、未开跑。
