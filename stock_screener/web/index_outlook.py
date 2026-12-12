@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 import exchange_calendars as calendars
 from potential_analysis.macro_timeseries import MacroCache
+from .hsi_history_cache import extend_hsi_history
 from .index_range_shadow import PREFERRED_HISTORY, SHADOW_SYMBOLS, SHADOW_VERSION, compare_actual, estimate_shadow
 
 CALENDARS = {
@@ -91,7 +92,13 @@ def generate_next_index_forecast(symbol, session, load_bars, *, load_extended=No
     if symbol in SHADOW_SYMBOLS:
         def shadow_forecast():
             shadow_bars, source = bars, history["source"]
-            if load_extended and not session.offset and len(bars) < PREFERRED_HISTORY:
+            if symbol == "^HSI" and not session.offset and len(bars) < PREFERRED_HISTORY:
+                try:
+                    shadow_bars = extend_hsi_history(bars, session.base_date)
+                    source = "恒指长历史缓存"
+                except (ValueError, OSError, KeyError, TypeError, ZeroDivisionError) as exc:
+                    logger.warning("HSI HAR cache unavailable: %s", exc)
+            if load_extended and not session.offset and len(shadow_bars) < PREFERRED_HISTORY:
                 try:
                     shadow_bars, source = load_extended(
                         symbol, period="10y", through=session.base_date, min_rows=PREFERRED_HISTORY,

@@ -34,3 +34,23 @@ def test_hysteresis_holds_exclusion_through_neutral_band():
     top = mid.copy()
     top.insert(9, top.pop(top.index("q")))
     assert "q" in choose(None, top, {})
+
+
+def test_empty_monthly_targets_liquidate_at_allowed_open():
+    sessions = pd.bdate_range("2025-01-27", "2025-03-05")
+    prices = pd.DataFrame({"000001": 10.0}, index=sessions)
+    predictions = pd.DataFrame({"date": sessions, "code": "000001", "score": 1.0})
+
+    def choose(signal, rank, _units):
+        return rank if signal.month == 1 else []
+
+    result = simulate(None, predictions, sessions, "A", None, frequency="monthly",
+                      target_selector=choose, prepared_prices=(prices, prices, prices, prices),
+                      valuation_sessions=[pd.Timestamp("2025-03-04")], fees=(0.001, 0.002))
+    february_entry = pd.Timestamp("2025-02-03")
+    march_entry = pd.Timestamp("2025-03-03")
+    assert result.at[february_entry, "targets"] == 1
+    assert result.at[march_entry, "targets"] == 0
+    assert result.at[march_entry, "turnover"] == pytest.approx(1)
+    assert result.at[march_entry, "nav"] == pytest.approx((1 - 0.002) / (1 + 0.001))
+    assert result.at[pd.Timestamp("2025-03-04"), "nav"] == result.at[march_entry, "nav"]

@@ -86,7 +86,8 @@ def simulate(bars, predictions, sessions, market, top_n, *, retain_rank=None, fe
         selected = (select_targets(rank, units, top_n, retain_rank) if target_selector is None
                     else target_selector(signal, rank, units))
         desired = pd.Series(0., index=units.index)
-        desired.loc[selected] = wealth / len(selected)
+        if len(selected):
+            desired.loc[selected] = wealth / len(selected)
         sells = (positions - desired).clip(lower=0).where(sellable, 0.)
         cash += float(sells.sum() * (1 - sell_rate))
         units -= sells.div(price).fillna(0.)
