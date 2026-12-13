@@ -1,0 +1,3 @@
+interface:
+  display_name: "股票回避名单"
+  short_description: "按最新合格截面检查沪深、港股和美股候选的异常换手与回避标记"

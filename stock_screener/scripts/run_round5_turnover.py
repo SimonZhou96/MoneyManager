@@ -36,6 +36,36 @@ def observed_opening_eligibility(date, prices, previous_close, st):
     return priced & raw_cents.lt(upper), priced & raw_cents.gt(lower)
 
 
+def read_h11_candidates(db):
+    """Compute the original H11 eligibility and score for registered signal dates."""
+    candidates = db.sql("""
+        WITH features AS (
+            SELECT b.trade_date AS date, s.symbol AS code, b.security_id,
+                b.isST, b.tradestatus, b.close, b.volume, b.turn,
+                COUNT(*) OVER long_window AS observations,
+                AVG(CASE WHEN b.tradestatus=1 AND b.turn>0 THEN b.turn END) OVER short_window AS short_turn,
+                AVG(CASE WHEN b.tradestatus=1 AND b.turn>0 THEN b.turn END) OVER long_window AS long_turn
+            FROM bars b JOIN security_master s USING (security_id)
+            WHERE b.adjustflag='3' AND b.trade_date <= (SELECT MAX(date) FROM signals)
+              AND b.trade_date >= COALESCE(s.list_date, b.trade_date)
+              AND b.trade_date <= COALESCE(s.delist_date, b.trade_date)
+            WINDOW short_window AS (PARTITION BY b.security_id ORDER BY b.trade_date ROWS BETWEEN 19 PRECEDING AND CURRENT ROW),
+                   long_window AS (PARTITION BY b.security_id ORDER BY b.trade_date ROWS BETWEEN 249 PRECEDING AND CURRENT ROW)
+        )
+        SELECT f.date, f.code, f.security_id, f.close*f.volume*100/f.turn AS size,
+               -f.short_turn/f.long_turn AS score
+        FROM features f JOIN signals USING (date)
+        WHERE f.observations=250 AND f.isST=0 AND f.tradestatus=1 AND f.turn>0
+          AND f.volume>0 AND f.close>0 AND f.long_turn>0 AND f.short_turn>0
+    """).df()
+    candidates = candidates.dropna(subset=["size", "score"]).sort_values(["date", "size", "code"])
+    counts = candidates.groupby("date")
+    candidates = candidates.loc[counts.cumcount().ge(counts.code.transform("size").mul(.30).apply(np.floor))]
+    if candidates.duplicated(["date", "code"]).any():
+        raise ValueError("Duplicate monthly security key")
+    return candidates
+
+
 def load(database, output, dated_opening_limits=False):
     with duckdb.connect(str(database), read_only=True) as db:
         db.execute("SET memory_limit='6GB'")
@@ -51,31 +81,7 @@ def load(database, output, dated_opening_limits=False):
         monthly_entries = sessions[sessions.get_indexer(month_ends.iloc[:-1]) + 1]
         db.register("signals", month_ends.to_frame("date").reset_index(drop=True))
         db.register("evaluation", weekly.union(monthly_entries).to_frame(index=False, name="date"))
-        candidates = db.sql("""
-            WITH features AS (
-                SELECT b.trade_date AS date, s.symbol AS code, b.security_id,
-                    b.isST, b.tradestatus, b.close, b.volume, b.turn,
-                    COUNT(*) OVER long_window AS observations,
-                    AVG(CASE WHEN b.tradestatus=1 AND b.turn>0 THEN b.turn END) OVER short_window AS short_turn,
-                    AVG(CASE WHEN b.tradestatus=1 AND b.turn>0 THEN b.turn END) OVER long_window AS long_turn
-                FROM bars b JOIN security_master s USING (security_id)
-                WHERE b.adjustflag='3'
-                  AND b.trade_date >= COALESCE(s.list_date, b.trade_date)
-                  AND b.trade_date <= COALESCE(s.delist_date, b.trade_date)
-                WINDOW short_window AS (PARTITION BY b.security_id ORDER BY b.trade_date ROWS BETWEEN 19 PRECEDING AND CURRENT ROW),
-                       long_window AS (PARTITION BY b.security_id ORDER BY b.trade_date ROWS BETWEEN 249 PRECEDING AND CURRENT ROW)
-            )
-            SELECT f.date, f.code, f.security_id, f.close*f.volume*100/f.turn AS size,
-                   -f.short_turn/f.long_turn AS score
-            FROM features f JOIN signals USING (date)
-            WHERE f.observations=250 AND f.isST=0 AND f.tradestatus=1 AND f.turn>0
-              AND f.volume>0 AND f.close>0 AND f.long_turn>0 AND f.short_turn>0
-        """).df()
-        candidates = candidates.dropna(subset=["size", "score"]).sort_values(["date", "size", "code"])
-        counts = candidates.groupby("date")
-        candidates = candidates.loc[counts.cumcount().ge(counts.code.transform("size").mul(.30).apply(np.floor))]
-        if candidates.duplicated(["date", "code"]).any():
-            raise ValueError("Duplicate monthly security key")
+        candidates = read_h11_candidates(db)
         securities = candidates[["security_id", "code"]].drop_duplicates()
         if not securities.code.is_unique:
             raise ValueError("Code reuse requires a distinct book identity")
