@@ -1,0 +1,4 @@
+interface:
+  display_name: "股票批量分析"
+  short_description: "批量检查沪深、港股和美股的回避、基本面与买入触发，说明概率及待核原因"
+  default_prompt: "使用 $stock-analysis-with-trace 分析 600519、HK.00700 和 US.AAPL，汇总因子、数据日期及待核原因。"
