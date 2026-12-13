@@ -1,0 +1,11 @@
+[mcp_servers.h35-avoidance]
+command = "/bin/sh"
+args = ["-c", 'cd "$(git rev-parse --show-toplevel)/stock_screener" && exec .venv/bin/python -m scripts.serve_h35_mcp R']
+
+[mcp_servers.h35-fundamentals]
+command = "/bin/sh"
+args = ["-c", 'cd "$(git rev-parse --show-toplevel)/stock_screener" && exec .venv/bin/python -m scripts.serve_h35_mcp F']
+
+[mcp_servers.h35-entry]
+command = "/bin/sh"
+args = ["-c", 'cd "$(git rev-parse --show-toplevel)/stock_screener" && exec .venv/bin/python -m scripts.serve_h35_mcp B']

@@ -1,2 +1,8 @@
 # Parquet snapshots for the research panel.
 pyarrow
+
+# H35 constrained logistic regression and probability calibration.
+scipy
+
+# H35 read-only MCP services over stdio.
+mcp>=1.27,<2
