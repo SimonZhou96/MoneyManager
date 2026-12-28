@@ -10,12 +10,14 @@
 import json
 import os
 import hashlib
+import uuid
 from account_provider_config import provider_config_value
 import time
 from pathlib import Path
 from typing import Iterable, List, Optional, Tuple
 
 from network_preflight import format_resolution_failures
+from feishu_notifier import _retry_attempts, _sleep_before_retry
 
 try:
     import requests
@@ -66,6 +68,40 @@ def _feishu_resolution_failures(prefix: str, hosts: Iterable[str]) -> List[str]:
         attempts=_dns_retry_attempts(),
         retry_delay_sec=_dns_retry_delay_sec(),
     )
+
+
+
+class FeishuDeliveryUncertain(RuntimeError):
+    """消息可能已被服务端接受，但未收到确定结果。"""
+
+
+def _post_with_retry(url: str, *, retry_uncertain: bool = True, **kwargs):
+    """对可安全重试的请求使用相同载荷，上传文件每次从头读取。"""
+    attempts = _retry_attempts()
+    for attempt in range(1, attempts + 1):
+        for file in kwargs.get('files', {}).values():
+            file[1].seek(0)
+        try:
+            response = requests.post(url, **kwargs)
+        except requests.exceptions.ConnectTimeout:
+            if attempt == attempts:
+                raise
+        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError):
+            if not retry_uncertain or attempt == attempts:
+                raise
+        else:
+            status = response.status_code
+            try:
+                code = response.json().get('code')
+            except ValueError:
+                code = None
+            retryable = status == 429 or code in (99991400, 230020)
+            if retry_uncertain and 500 <= status < 600:
+                retryable = True
+            if not retryable or attempt == attempts:
+                return response
+        print(f'[Feishu] 请求失败，准备重试 {attempt + 1}/{attempts}', flush=True)
+        _sleep_before_retry(attempt)
 
 
 def _load_dotenv():
@@ -235,6 +271,24 @@ def send_file_to_chat(
         return False
 
     return send_file_message(token, chat_id, file_key)
+
+
+def send_text_to_chat(text: str) -> bool:
+    """使用已有应用凭据发送进度，未配Webhook时复用同一接收群。"""
+    app_id = provider_config_value('FEISHU_APP_ID','') or ''
+    secret = provider_config_value('FEISHU_APP_SECRET','') or ''
+    chat_id = provider_config_value('FEISHU_CHAT_ID','') or ''
+    if not all([app_id,secret,chat_id]): return False
+    token = get_tenant_access_token(app_id,secret)
+    if not token: return False
+    try:
+        response = _post_with_retry('https://open.feishu.cn/open-apis/im/v1/messages',
+            params={'receive_id_type':'chat_id'}, headers={'Authorization':f'Bearer {token}'},
+            json={'receive_id':chat_id,'msg_type':'text','uuid':str(uuid.uuid4()),'content':json.dumps({'text':text},ensure_ascii=False)},
+            timeout=(5,15))
+        return response.status_code==200 and response.json().get('code')==0
+    except Exception:
+        return False
 
 
 if __name__ == "__main__":
