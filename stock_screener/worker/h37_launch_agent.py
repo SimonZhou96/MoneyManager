@@ -62,8 +62,8 @@ def main():
         for line in result.stdout.splitlines():
             if line.strip().startswith(("state =", "pid =", "last exit code =")):
                 print(line.strip())
-        if (ROOT / "state.json").exists():
-            state = json.loads((ROOT / "state.json").read_text())
+        if (ROOT / "live.json").exists():
+            state = json.loads((ROOT / "live.json").read_text())
             print("模拟持仓", state["position"], "待发", sum(not item["sent"] for item in state["events"]))
         if (ROOT / "worker.log").exists():
             print(*((ROOT / "worker.log").read_text().splitlines()[-5:]), sep="\n")

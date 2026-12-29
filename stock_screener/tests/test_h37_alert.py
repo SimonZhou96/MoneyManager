@@ -1,15 +1,23 @@
 import json
 from unittest.mock import MagicMock
 
+import numpy as np
 import pandas as pd
 import pytest
 
+from scripts.run_h37_fakeout import prepare, run_trades
 from worker import h37_alert as alert
+
+
+@pytest.fixture(autouse=True)
+def short_history(monkeypatch):
+    monkeypatch.setattr(alert, "WARMUP", 0)
+    monkeypatch.setattr(alert, "LIVE_START", 0)
 
 
 def bars(count=3):
     return pd.DataFrame([dict(open_time=index * alert.BAR, close_time=(index + 1) * alert.BAR - 1,
-                              open=100, high=101, low=99) for index in range(count)])
+                              open=100.0, high=101.0, low=99.0, close=100.0) for index in range(count)])
 
 
 def position():
@@ -42,20 +50,49 @@ def test_catchup_and_single_position(monkeypatch):
     assert state["position"]["time"] == 4 * alert.BAR
 
 
-def test_timeout_uses_next_open():
+def test_sma_exit_uses_next_open(monkeypatch):
+    source = bars(26)
+    source.loc[23, "close"] = 99.5
+    source.loc[24, "open"] = 99
+    monkeypatch.setattr(alert, "build_entries", lambda frame: pd.DataFrame(
+        {"A1": [False] * len(frame), "A6": [False] * len(frame)}))
     state = position()
-    end = (1 + alert.MAX_BARS) * alert.BAR
-    alert.check_exit(state, end, 110, 89, 101, end + 100)
-    assert state["events"][0]["event"] == "到期"
-    assert state["events"][0]["price"] == 101
-    assert state["events"][0]["time"] == end
+    alert.advance(state, source)
+    event = state["events"][0]
+    assert (event["event"], event["price"], event["time"]) == ("均线离场", 99, 24 * alert.BAR)
+    assert event["net"] == pytest.approx(-0.01 - alert.COST)
+    assert state["position"] is None
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_matches_backtest(monkeypatch, seed):
+    monkeypatch.setattr(alert, "WARMUP", 300)
+    rng = np.random.default_rng(seed)
+    count = 1000
+    close = 100 * np.exp(np.cumsum(rng.normal(0, 0.012, count)))
+    opening = np.r_[100, close[:-1]]
+    volume = rng.uniform(1, 2, count)
+    source = pd.DataFrame({
+        "open_time": np.arange(count) * alert.BAR, "close_time": (np.arange(count) + 1) * alert.BAR - 1,
+        "open": opening, "high": np.maximum(opening, close) * (1 + rng.uniform(0, 0.01, count)),
+        "low": np.minimum(opening, close) * (1 - rng.uniform(0, 0.01, count)), "close": close,
+        "volume": volume, "taker_base": volume * rng.uniform(0.35, 0.65, count)})
+    expected, _ = run_trades(prepare(source.iloc[:-1]), "E0")
+    state = {"position": None, "events": []}
+    alert.advance(state, source)
+    buys = [event for event in state["events"] if event["event"] == "入场"]
+    sells = [event for event in state["events"] if event["event"] != "入场"]
+    assert len(expected) >= 3
+    assert [buy["time"] // alert.BAR - 1 for buy in buys[:len(expected)]] == expected.p.tolist()
+    np.testing.assert_allclose([sell["net"] for sell in sells[:len(expected)]], expected.net, rtol=0, atol=1e-12)
+    assert len(buys) - len(expected) <= 1
 
 
 def test_stream_and_delivery_retry(monkeypatch, tmp_path):
     state = position()
     connection = MagicMock()
     connection.__enter__.return_value.recv.return_value = json.dumps(
-        {"E": alert.BAR + 5000, "k": {"t": alert.BAR, "h": "105", "l": "99", "o": "100", "x": False}})
+        {"E": alert.BAR + 5000, "k": {"t": alert.BAR, "h": "105", "l": "92", "o": "100", "x": False}})
     monkeypatch.setattr(alert, "connect", lambda *args, **kwargs: connection)
     monkeypatch.setattr(alert, "STATE", tmp_path / "state.json")
     monkeypatch.setenv("FEISHU_WEBHOOK_URL", "https://example.invalid/test")
@@ -67,7 +104,7 @@ def test_stream_and_delivery_retry(monkeypatch, tmp_path):
     alert.deliver(state)
     alert.deliver(json.loads(alert.STATE.read_text()))
     assert sender.call_count == 2
-    assert "止盈" in sender.call_args.args[1]
+    assert "止损" in sender.call_args.args[1]
 
 
 def test_stale_data_does_not_advance(monkeypatch):
