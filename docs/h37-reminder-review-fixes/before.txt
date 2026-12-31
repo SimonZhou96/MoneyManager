@@ -1,0 +1,77 @@
+Isolation preflight passed
+test_r4_confirmed_entry_exit_retry_past_expiry_logged_once (test_h37_reminder_review.ReviewTests.test_r4_confirmed_entry_exit_retry_past_expiry_logged_once) ... FAIL
+test_r4_late_confirmed_entry_links_to_isolated_exit_once (test_h37_reminder_review.ReviewTests.test_r4_late_confirmed_entry_links_to_isolated_exit_once) ... FAIL
+test_r5_same_cursor_successor_cannot_regress_unknown_and_drop_position (test_h37_reminder_review.ReviewTests.test_r5_same_cursor_successor_cannot_regress_unknown_and_drop_position) ... FAIL
+test_r6_same_bar_entry_precedes_stop (test_h37_reminder_review.ReviewTests.test_r6_same_bar_entry_precedes_stop) ... FAIL
+test_r8_multiple_available_rows_have_at_most_one_active_claim (test_h37_reminder_review.ReviewTests.test_r8_multiple_available_rows_have_at_most_one_active_claim) ... FAIL
+
+======================================================================
+FAIL: test_r4_confirmed_entry_exit_retry_past_expiry_logged_once (test_h37_reminder_review.ReviewTests.test_r4_confirmed_entry_exit_retry_past_expiry_logged_once)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/[isolated-run]/isolated/code/test_h37_reminder_review.py", line 40, in test_r4_confirmed_entry_exit_retry_past_expiry_logged_once
+    self.assertEqual(fx.rows("SELECT action FROM delivery_audit WHERE action='manual_delayed_exit'"),
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                     [("manual_delayed_exit",)])
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: [] != [('manual_delayed_exit',)]
+
+Second list contains 1 additional elements.
+First extra element 0:
+('manual_delayed_exit',)
+
+- []
++ [('manual_delayed_exit',)]
+
+======================================================================
+FAIL: test_r4_late_confirmed_entry_links_to_isolated_exit_once (test_h37_reminder_review.ReviewTests.test_r4_late_confirmed_entry_links_to_isolated_exit_once)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/[isolated-run]/isolated/code/test_h37_reminder_review.py", line 53, in test_r4_late_confirmed_entry_links_to_isolated_exit_once
+    self.assertEqual(fx.rows("SELECT action FROM delivery_audit WHERE action='manual_delayed_exit'"),
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                     [("manual_delayed_exit",)])
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: [] != [('manual_delayed_exit',)]
+
+Second list contains 1 additional elements.
+First extra element 0:
+('manual_delayed_exit',)
+
+- []
++ [('manual_delayed_exit',)]
+
+======================================================================
+FAIL: test_r5_same_cursor_successor_cannot_regress_unknown_and_drop_position (test_h37_reminder_review.ReviewTests.test_r5_same_cursor_successor_cannot_regress_unknown_and_drop_position)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/[isolated-run]/isolated/code/test_h37_reminder_review.py", line 68, in test_r5_same_cursor_successor_cannot_regress_unknown_and_drop_position
+    with self.assertRaisesRegex(ValueError, "checkpoint|evidence|regress"):
+         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_r6_same_bar_entry_precedes_stop (test_h37_reminder_review.ReviewTests.test_r6_same_bar_entry_precedes_stop)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/[isolated-run]/isolated/code/test_h37_reminder_review.py", line 88, in test_r6_same_bar_entry_precedes_stop
+    self.assertEqual(first.event["event"], "入场")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: '止损' != '入场'
+- 止损
++ 入场
+
+
+======================================================================
+FAIL: test_r8_multiple_available_rows_have_at_most_one_active_claim (test_h37_reminder_review.ReviewTests.test_r8_multiple_available_rows_have_at_most_one_active_claim)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/[isolated-run]/isolated/code/test_h37_reminder_review.py", line 108, in test_r8_multiple_available_rows_have_at_most_one_active_claim
+    self.assertEqual(sum(token is not None for token in tokens), 1)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 2 != 1
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.067s
+
+FAILED (failures=5)

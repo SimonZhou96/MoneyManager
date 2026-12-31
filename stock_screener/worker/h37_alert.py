@@ -61,7 +61,7 @@ def check_stop(state, low, when):
         state["position"] = None
 
 
-def advance(state, bars):
+def advance(state, bars, *, observed_at_ms=None):
     """与 run_h37_fakeout.simulate 的 E0 同口径：先按开盘执行均线离场和入场，再查本柱止损。"""
     current = int(bars.open_time.iloc[-1])
     floor = int(bars.open_time.iloc[WARMUP])
@@ -91,7 +91,8 @@ def advance(state, bars):
                 state["position"] = dict(time=start, price=float(row.open), kind=kind)
                 record(state, "入场", start, float(row.open), kind)
         if state["position"]:
-            check_stop(state, float(row.low), min(int(row.close_time), int(time.time() * 1000)))
+            observed = int(time.time() * 1000) if observed_at_ms is None else observed_at_ms
+            check_stop(state, float(row.low), min(int(row.close_time), observed))
         state["last"] = start
 
 

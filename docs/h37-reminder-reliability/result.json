@@ -1,0 +1,311 @@
+{
+  "scope": "offline P0 and reliability matrix test only",
+  "isolation": {
+    "loopback_bind_denied": true,
+    "outside_canary_read_denied": true,
+    "outside_canary_write_denied": true,
+    "private_home_and_clean_environment": true,
+    "python_guard_probes": [
+      "socket.__new__",
+      "os.system",
+      "os.fork"
+    ],
+    "blocked_import_socket_probes": [
+      "socket.__new__"
+    ]
+  },
+  "test_count": 35,
+  "passed": [
+    "test_age_boundary_sends_only_fresh_mock_candidates",
+    "test_approved_candle_must_match_the_candle_replayed",
+    "test_bad_payload_is_an_observable_fault",
+    "test_conflicting_overlap_pauses",
+    "test_current_open_candle_in_response_is_rejected",
+    "test_failed_event_insert_rolls_back_candle_and_position",
+    "test_independent_heartbeat_detects_frozen_process_and_fresh_but_lagging_cursor",
+    "test_last_replay_candle_stays_quarantined_across_single_bar_restart",
+    "test_matching_overlap_and_duplicate_do_not_replay_candle",
+    "test_no_signal_health_read_only_and_missing_snapshot",
+    "test_out_of_order_does_not_advance",
+    "test_processes_1040_old_candles_in_bounded_pages_and_resumes_at_committed_cursor",
+    "test_r1_distinct_faults_and_single_incident_recovery",
+    "test_r2_paged_and_clock_by_clock_reference_have_same_events_and_keys",
+    "test_r3_multi_gap_bound_and_shadow_digest_must_match",
+    "test_r3_rate_limit_wait_is_persisted_across_restarts",
+    "test_r4_pending_expiration_and_old_notified_position_exit_need_review",
+    "test_r5_corruption_and_wal_sidecar_cannot_be_promoted",
+    "test_r5_disk_full_and_read_only_fail_without_half_commit",
+    "test_r5_power_loss_before_and_after_commit",
+    "test_r5_restore_verified_successor_without_erasing_confirmed_receipt",
+    "test_r6_double_signal_keeps_existing_priority_in_one_entry",
+    "test_r6_event_and_outbox_failure_roll_back_every_column",
+    "test_r6_local_rest_and_stream_stop_sightings_share_one_delivery_identity",
+    "test_r7_confirmation_lost_after_local_acceptance_never_resends",
+    "test_r7_definite_failure_retries_same_key_but_with_new_lease_generation",
+    "test_r7_only_proven_non_delivery_can_release_an_ambiguous_retry",
+    "test_r7_unknown_past_expiry_still_accepts_positive_reconciliation",
+    "test_r8_process_exclusion_and_atomic_competing_claims",
+    "test_r9_local_hold_preserves_pending_confirmed_and_unknown_evidence",
+    "test_real_archived_a1_uses_closed_context_and_keeps_cost_and_models",
+    "test_source_timeout_waits_then_retries_from_same_cursor",
+    "test_transition_failure_does_not_commit_candle_position_or_event",
+    "test_unset_policy_is_fail_closed",
+    "test_verified_record_after_a_gap_pauses_and_requires_explicit_recovery"
+  ],
+  "matrix_tests": {
+    "R1": [
+      "test_r1_distinct_faults_and_single_incident_recovery"
+    ],
+    "R2": [
+      "test_r2_paged_and_clock_by_clock_reference_have_same_events_and_keys"
+    ],
+    "R3": [
+      "test_r3_multi_gap_bound_and_shadow_digest_must_match",
+      "test_r3_rate_limit_wait_is_persisted_across_restarts"
+    ],
+    "R4": [
+      "test_r4_pending_expiration_and_old_notified_position_exit_need_review"
+    ],
+    "R5": [
+      "test_r5_corruption_and_wal_sidecar_cannot_be_promoted",
+      "test_r5_disk_full_and_read_only_fail_without_half_commit",
+      "test_r5_power_loss_before_and_after_commit",
+      "test_r5_restore_verified_successor_without_erasing_confirmed_receipt"
+    ],
+    "R6": [
+      "test_r6_double_signal_keeps_existing_priority_in_one_entry",
+      "test_r6_event_and_outbox_failure_roll_back_every_column",
+      "test_r6_local_rest_and_stream_stop_sightings_share_one_delivery_identity"
+    ],
+    "R7": [
+      "test_r7_confirmation_lost_after_local_acceptance_never_resends",
+      "test_r7_definite_failure_retries_same_key_but_with_new_lease_generation",
+      "test_r7_only_proven_non_delivery_can_release_an_ambiguous_retry",
+      "test_r7_unknown_past_expiry_still_accepts_positive_reconciliation"
+    ],
+    "R8": [
+      "test_r8_process_exclusion_and_atomic_competing_claims"
+    ],
+    "R9": [
+      "test_r9_local_hold_preserves_pending_confirmed_and_unknown_evidence"
+    ]
+  },
+  "scenarios": {
+    "freshness_boundary": {
+      "virtual_threshold_ms": 14400000,
+      "local_substitute_messages": 2,
+      "dispositions": [
+        "offline_current_candidate",
+        "offline_current_candidate",
+        "quarantine_expired",
+        "quarantine_future_time"
+      ],
+      "external_send_count": 0
+    },
+    "independent_heartbeat": {
+      "frozen": {
+        "issues": [
+          "heartbeat_stale",
+          "closed_cursor_lagging"
+        ],
+        "heartbeat_ms": 14400000000,
+        "heartbeat_age_ms": 14400000,
+        "source_ms": null,
+        "last_closed_open_ms": 14385600000,
+        "expected_closed_open_ms": 14400000000,
+        "status": "ready",
+        "fault": null,
+        "fault_open_ms": null,
+        "gap_end_open_exclusive_ms": null,
+        "retry_not_before_ms": null,
+        "has_position": false
+      },
+      "responsive": {
+        "issues": [
+          "closed_cursor_lagging",
+          "waiting"
+        ],
+        "heartbeat_ms": 14414400000,
+        "heartbeat_age_ms": 0,
+        "source_ms": 14414400000,
+        "last_closed_open_ms": 14385600000,
+        "expected_closed_open_ms": 14400000000,
+        "status": "waiting",
+        "fault": "no_new_closed_candle",
+        "fault_open_ms": 14400000000,
+        "gap_end_open_exclusive_ms": null,
+        "retry_not_before_ms": null,
+        "has_position": false
+      }
+    },
+    "long_catchup": {
+      "candles_committed": 1040,
+      "pages": 80,
+      "page_limit": 13,
+      "last_state": {
+        "issues": [],
+        "heartbeat_ms": 29376000000,
+        "heartbeat_age_ms": 0,
+        "source_ms": 29376000000,
+        "last_closed_open_ms": 29361600000,
+        "expected_closed_open_ms": 29361600000,
+        "status": "ready",
+        "fault": null,
+        "fault_open_ms": null,
+        "gap_end_open_exclusive_ms": null,
+        "retry_not_before_ms": null,
+        "has_position": false
+      },
+      "real_forward_events": 0
+    },
+    "archived_a1": {
+      "events": [
+        {
+          "event": "入场",
+          "kind": "均线买盘",
+          "model_time_source": "execution_open",
+          "net": null,
+          "price": 44814.72,
+          "sent": false,
+          "time": 1797883200000
+        },
+        {
+          "event": "均线离场",
+          "kind": "均线买盘",
+          "model_time_source": "execution_open",
+          "net": 0.09708778115761955,
+          "price": 49282.2,
+          "sent": false,
+          "time": 1798416000000
+        }
+      ],
+      "requests": 6,
+      "cursor": 1798416000000,
+      "disposition": "quarantine_replay"
+    },
+    "gap_and_authorized_recovery": {
+      "paused": {
+        "issues": [
+          "closed_cursor_lagging",
+          "paused"
+        ],
+        "heartbeat_ms": 14443200000,
+        "heartbeat_age_ms": 0,
+        "source_ms": 14443200000,
+        "last_closed_open_ms": 14400000000,
+        "expected_closed_open_ms": 14428800000,
+        "status": "paused",
+        "fault": "missing_closed_candle",
+        "fault_open_ms": 14414400000,
+        "gap_end_open_exclusive_ms": 14428800000,
+        "retry_not_before_ms": null,
+        "has_position": true
+      },
+      "after_approval": {
+        "issues": [],
+        "heartbeat_ms": 14443200000,
+        "heartbeat_age_ms": 0,
+        "source_ms": 14443200000,
+        "last_closed_open_ms": 14428800000,
+        "expected_closed_open_ms": 14428800000,
+        "status": "ready",
+        "fault": null,
+        "fault_open_ms": null,
+        "gap_end_open_exclusive_ms": null,
+        "retry_not_before_ms": null,
+        "has_position": true
+      },
+      "approval_entries": 1,
+      "position_preserved": true
+    },
+    "R1": {
+      "opened_once": [
+        "closed_cursor_lagging",
+        "delivery_stalled",
+        "heartbeat_stale",
+        "position_monitor_stale"
+      ],
+      "recovered_once": [
+        "closed_cursor_lagging",
+        "delivery_stalled",
+        "heartbeat_stale",
+        "position_monitor_stale"
+      ]
+    },
+    "R2": {
+      "compared_early_and_paged": 9,
+      "identical_event_keys": 4
+    },
+    "R3": {
+      "gap_start_ms": 14400000000,
+      "gap_end_exclusive_ms": 14428800000,
+      "remained_paused_after_first_repair": true
+    },
+    "R4": {
+      "expired_pending_not_claimed": true,
+      "delayed_exit_requires_human_review": true
+    },
+    "R5": {
+      "confirmed_receipt_survives_restore": true,
+      "restored_dispatch_held": true
+    },
+    "R6": {
+      "injected_failures": [
+        "events",
+        "outbox",
+        "progress"
+      ],
+      "committed_retry_rows": 1
+    },
+    "R6_stop_identity": {
+      "local_source_sightings": 2,
+      "unique_stop_deliveries": 1
+    },
+    "R7": {
+      "local_accepted": 1,
+      "duplicate_attempts": 0,
+      "reconciled": "confirmed",
+      "receipt": "local-receipt-1"
+    },
+    "R8": {
+      "second_writer_process_rejected": true,
+      "competing_claim_winners": 1,
+      "expired_claim_state": "unknown",
+      "position_survived": true
+    },
+    "R9": {
+      "local_hold_fenced_stale_claim": true,
+      "production_rollout": false,
+      "retained_states": [
+        "confirmed",
+        "pending",
+        "unknown"
+      ]
+    }
+  },
+  "controlled_child_processes": 3,
+  "source_sha256": {
+    "account_provider_config.py": "56a4b09cfa6c334a8bb5b9b65292649c8135a290b1feb1439892aabea74676af",
+    "feishu_app_client.py": "26c9827a35e5cf6a7048b8291595bc0580c511e7b5a8ad97f0608b5092393e1a",
+    "feishu_notifier.py": "87ad4e975e8b54777122b080ce420b111c29548130672abfa8dd8903397f7cb3",
+    "network_preflight.py": "ccf43b9020988136926d5e745bdaf4cdb55ed79f909f323abe2ac5b923683b3f",
+    "run.py": "07d95e4ff26449c8a72b7c1df1674ae21b014d6e77bfd8319466c4ec9de5f6d4",
+    "scripts/run_h37_bear.py": "247f7144a716e8a61af518ca7934014c25b948f955bbcc1b8c43b008c5b64520",
+    "scripts/run_h37_bottom.py": "d3bc7903b8dad76214df67706d7ec3b96f39a449d2dc2ee75d399ed8b27d7bed",
+    "scripts/run_h37_bottom2.py": "9a8eb28eee100c4663f2dd1a0598e629d6fd531bf883861ef66a54cfce777a72",
+    "scripts/run_h37_bottom_yearly.py": "e8a939db82ef1c4f39257ab9c2c41a93c1aaa9b0823a6425d5faf5f5309f3b24",
+    "scripts/run_h37_regime.py": "fde281fe3071915e4de30e67dca64772a91b0c148b87c6c0f09d172e8ea73ae6",
+    "test_h37_alert_p0.py": "e615b1ad47808d3762bd1bbf19861b705ed01c74b3c7e5380e6eadb7c2571bd9",
+    "test_h37_alert_reliability.py": "0ab1ba307c68b1bfac06e7d60f8fb5294fb7c13c9292c5b2363423dbc3bee924",
+    "worker/h37_alert.py": "8732cdf6dbc57cc2939dfd59ca0503bd3ee61b659a525ea65ed5bb263e20c85d",
+    "worker/h37_alert_delivery.py": "719f075263c3fa2260175f9106b91ee8bcfc2c6b6f1bd6d1189d82fa1c8d3ef8",
+    "worker/h37_alert_monitor.py": "c19f54917f6c556288003f94f00c76b1e6c22d94d588123422ca2fe055e99de5",
+    "worker/h37_alert_p0.py": "0bb741afc8e95e3a36b675a778ea39f696cea8b45f1fae9fa5f4a23f958e8d0d",
+    "worker/h37_alert_recovery.py": "a423ad4944a6b184a5fdb43d87df7c01c1512c7aaff035363cb5b349a5b6a956"
+  },
+  "fixture_sha256": "4553ea1c91c7d5c8517eee352a3311258bb8382f7ba33e8289f818eb0db8d983",
+  "network_guard_hits_during_tests": [],
+  "external_sends": 0,
+  "production_state_writes": 0,
+  "real_forward_events": 0
+}

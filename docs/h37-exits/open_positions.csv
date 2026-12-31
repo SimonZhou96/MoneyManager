@@ -1,0 +1,4 @@
+rule,signal_time,entry_time,p,entry_bar,exit_trigger_bar,bars,net,closed,exit_reason,exit_time,entry_price,exit_price,kind,win,loss
+rule1_two_closes_below_sma20,2026-12-21 16:00:00,2026-12-21 20:00:00,20465,20466,20503,38,0.08179459177698749,False,期末未平（最后收盘估值）,2026-12-28,44814.72,48596.84,A1,False,False
+rule2_close_below_ema50,2026-12-21 16:00:00,2026-12-21 20:00:00,20465,20466,20503,38,0.08179459177698749,False,期末未平（最后收盘估值）,2026-12-28,44814.72,48596.84,A1,False,False
+rule3_close_below_signal_low,2019-02-14 12:00:00,2019-02-14 16:00:00,3267,3268,20503,17236,12.489064329995363,False,期末未平（最后收盘估值）,2026-12-28,3601.99,48596.84,A6,False,False

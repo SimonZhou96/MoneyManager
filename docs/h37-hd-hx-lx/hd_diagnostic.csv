@@ -1,0 +1,7 @@
+scope,group,n,hd_hit_n,hd_hit_rate,next_open_positive_n,next_open_positive_rate,next_open_nonpositive_n,hx_final_positive_n,hx_final_nonpositive_n,mean_mark_net,mean_next_open_net,mean_next_open_minus_mark,mean_hx_final_net
+D40_original_103,losers,58,29,0.5,29,1.0,0,2,27,0.009248160984437802,0.009229172421379519,-1.8988563058283384e-05,-0.007017957075233639
+D40_original_103,winners,45,45,1.0,45,1.0,0,40,5,0.015550220016777739,0.01556653034960456,1.631033282682005e-05,0.04822892007930823
+D40_original_103,all,103,74,0.7184466019417476,74,1.0,0,42,32,0.013080494179779661,0.013082971161516372,2.4769817367119494e-06,0.026578116870095873
+latest_after_D40,losers,0,0,,0,,0,0,0,,,,
+latest_after_D40,winners,0,0,,0,,0,0,0,,,,
+latest_after_D40,all,0,0,,0,,0,0,0,,,,

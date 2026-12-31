@@ -1,0 +1,26 @@
+{
+  "interval": "5m",
+  "start_ms": 1530676800000,
+  "end_ms": 1530691199999,
+  "requests": [
+    "https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=5m&startTime=1530676800000&endTime=1530691199999&limit=1000"
+  ],
+  "requests_params": [
+    {
+      "symbol": "BTCUSDT",
+      "interval": "5m",
+      "startTime": 1530676800000,
+      "endTime": 1530691199999,
+      "limit": 1000
+    }
+  ],
+  "http_statuses": [
+    200
+  ],
+  "errors": [],
+  "responses": [
+    []
+  ],
+  "rows": [],
+  "row_count": 0
+}

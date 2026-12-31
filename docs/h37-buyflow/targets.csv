@@ -1,0 +1,3 @@
+scope,baseline_win_rate,candidate_win_rate,win_rate_gt_baseline_same_period,payoff,payoff_ge1,sharpe,sharpe_gt1,lost_original_45_winners_full,lost_original_45_le4,lost_same_period_winners,win_rate_ge50_reference_only,target_pass
+full,0.4368932038834951,0.41935483870967744,False,3.798309475010231,True,0.7965056160984829,False,19,False,19,False,False
+2022_2026,0.4423076923076923,0.4782608695652174,True,3.318200871138944,True,0.6695321675594028,False,19,False,12,False,False

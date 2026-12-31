@@ -1,0 +1,17 @@
+check,value
+reminder_root_exists,False
+live_json_exists,False
+worker_log_exists,False
+worker_lock_exists,False
+env_file_exists,False
+launch_agent_plist_exists,False
+launch_service_loaded,False
+process_running,False
+true_forward_records_observed,0
+offline_forward_signals,0
+offline_forward_trades,0
+offline_forward_open_positions,0
+verified_forward_trades_observed,0
+forward_trade_target,30
+forward_elapsed_months_12,0.098563/12
+extended_covers_current_latest_closed,True

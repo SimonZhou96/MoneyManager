@@ -1,0 +1,63 @@
+{
+  "scope": "offline H37 R5 confirmation regression",
+  "mode": "red",
+  "failed_assertions": [
+    "test_r5_rejects_confirmation_without_reconciliation_chain",
+    "test_r5_rejects_stored_receipt_that_disagrees_with_unique_query"
+  ],
+  "isolation": {
+    "loopback_bind_denied": true,
+    "outside_canary_read_denied": true,
+    "outside_canary_write_denied": true,
+    "private_home_and_clean_environment": true,
+    "python_guard_probes": [
+      "socket.__new__",
+      "os.system",
+      "os.fork"
+    ],
+    "blocked_import_socket_probes": [
+      "socket.__new__"
+    ]
+  },
+  "test_count": 2,
+  "passed": [],
+  "matrix_tests": {
+    "R1": [],
+    "R2": [],
+    "R3": [],
+    "R4": [],
+    "R5": [],
+    "R6": [],
+    "R7": [],
+    "R8": [],
+    "R9": []
+  },
+  "scenarios": {},
+  "controlled_child_processes": 0,
+  "source_sha256": {
+    "account_provider_config.py": "56a4b09cfa6c334a8bb5b9b65292649c8135a290b1feb1439892aabea74676af",
+    "feishu_app_client.py": "26c9827a35e5cf6a7048b8291595bc0580c511e7b5a8ad97f0608b5092393e1a",
+    "feishu_notifier.py": "87ad4e975e8b54777122b080ce420b111c29548130672abfa8dd8903397f7cb3",
+    "network_preflight.py": "ccf43b9020988136926d5e745bdaf4cdb55ed79f909f323abe2ac5b923683b3f",
+    "run.py": "45e66aa14c3519e94d5f8f4500814fded63bcea73ab67abf0e85c0c11802285d",
+    "scripts/run_h37_bear.py": "247f7144a716e8a61af518ca7934014c25b948f955bbcc1b8c43b008c5b64520",
+    "scripts/run_h37_bottom.py": "d3bc7903b8dad76214df67706d7ec3b96f39a449d2dc2ee75d399ed8b27d7bed",
+    "scripts/run_h37_bottom2.py": "9a8eb28eee100c4663f2dd1a0598e629d6fd531bf883861ef66a54cfce777a72",
+    "scripts/run_h37_bottom_yearly.py": "e8a939db82ef1c4f39257ab9c2c41a93c1aaa9b0823a6425d5faf5f5309f3b24",
+    "scripts/run_h37_regime.py": "fde281fe3071915e4de30e67dca64772a91b0c148b87c6c0f09d172e8ea73ae6",
+    "test_h37_alert_p0.py": "e615b1ad47808d3762bd1bbf19861b705ed01c74b3c7e5380e6eadb7c2571bd9",
+    "test_h37_alert_reliability.py": "0ab1ba307c68b1bfac06e7d60f8fb5294fb7c13c9292c5b2363423dbc3bee924",
+    "test_h37_r5_confirmation.py": "a16228b8bfe7ec6232c500da52c869d64a7e183606cc0d4f477e0aba3eb85a72",
+    "test_h37_reminder_review.py": "b4f8213429c1df0e81120362ddca4b424e41ef03a7d97297b38569e5943259e2",
+    "worker/h37_alert.py": "8732cdf6dbc57cc2939dfd59ca0503bd3ee61b659a525ea65ed5bb263e20c85d",
+    "worker/h37_alert_delivery.py": "48ceeb342873fe0c483beb8de1256f1eab63e6f64f56314dc182c04f1f2c7958",
+    "worker/h37_alert_monitor.py": "c19f54917f6c556288003f94f00c76b1e6c22d94d588123422ca2fe055e99de5",
+    "worker/h37_alert_p0.py": "e9efb02eb6df77376ab70b07f4429ca29ffcd5d64985f07eca0f91a8daa836bf",
+    "worker/h37_alert_recovery.py": "aad06206a34f48aeb7d57be5299b7f78cce601e7b5246e9cc296993c276ea9f0"
+  },
+  "fixture_sha256": "4553ea1c91c7d5c8517eee352a3311258bb8382f7ba33e8289f818eb0db8d983",
+  "network_guard_hits_during_tests": [],
+  "external_sends": 0,
+  "production_state_writes": 0,
+  "real_forward_events": 0
+}

@@ -1,0 +1,3 @@
+url,http_status,bytes,error,official_evidence_obtained
+https://www.binance.com/en/support/announcement,0,0,curl: (7) Failed to connect to www.binance.com port 443 after 23 ms: Couldn't connect to server,False
+https://status.binance.com/,0,0,curl: (35) Recv failure: Connection reset by peer,False

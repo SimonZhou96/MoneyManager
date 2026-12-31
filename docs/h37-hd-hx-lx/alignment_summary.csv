@@ -1,0 +1,5 @@
+candidate,scope,baseline_n,candidate_n,new_on_release,skipped,skipped_original_wins,skipped_original_losses,loss_to_win,win_to_loss,original_wins,retained_original_wins,lost_original_winners,original_win_profit_sum,retained_win_profit_sum,win_profit_retention_ratio,same_id_profit_retention_ratio
+HX,full,103,103,0,0,0,0,2,5,45,40,5,2.6642202699472297,2.2014125637038116,0.8262877467512906,0.9222625303799864
+HX,2022_2026,52,52,0,0,0,0,0,5,23,18,5,1.2446111068306596,0.8562038368440199,0.687928809364638,0.8850929408850545
+LX,full,103,103,0,0,0,0,0,8,45,37,8,2.6642202699472297,2.395773444058158,0.8992400031944848,1.0
+LX,2022_2026,52,52,0,0,0,0,0,6,23,17,6,1.2446111068306596,0.9996659113343448,0.8031953964157884,1.0

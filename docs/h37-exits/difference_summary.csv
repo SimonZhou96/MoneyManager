@@ -1,0 +1,7 @@
+scope,rule,baseline_n,rule_n,new_entries,disappeared_entries,blocked_entries,common_entries,exit_changed,replaced_entries,common_unchanged
+full,rule1_two_closes_below_sma20,103,100,0,3,3,100,98,0,2
+full,rule2_close_below_ema50,103,100,0,3,3,100,98,0,2
+full,rule3_close_below_signal_low,103,20,0,83,83,20,19,0,1
+2022_2026,rule1_two_closes_below_sma20,52,49,0,3,3,49,48,0,1
+2022_2026,rule2_close_below_ema50,52,50,0,2,2,50,49,0,1
+2022_2026,rule3_close_below_signal_low,52,16,0,36,36,16,16,0,0

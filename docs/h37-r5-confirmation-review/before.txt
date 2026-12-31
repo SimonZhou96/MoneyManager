@@ -1,0 +1,26 @@
+Isolation preflight passed
+test_r5_rejects_stored_receipt_that_disagrees_with_unique_query (test_h37_r5_confirmation.R5ConfirmationTests.test_r5_rejects_stored_receipt_that_disagrees_with_unique_query) ... FAIL
+test_r5_rejects_confirmation_without_reconciliation_chain (test_h37_r5_confirmation.R5ConfirmationTests.test_r5_rejects_confirmation_without_reconciliation_chain) ... FAIL
+
+======================================================================
+FAIL: test_r5_rejects_stored_receipt_that_disagrees_with_unique_query (test_h37_r5_confirmation.R5ConfirmationTests.test_r5_rejects_stored_receipt_that_disagrees_with_unique_query)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/[isolated-root]/isolated/code/test_h37_r5_confirmation.py", line 57, in test_r5_rejects_stored_receipt_that_disagrees_with_unique_query
+    with self.assertRaisesRegex(ValueError, "receipt"):
+         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_r5_rejects_confirmation_without_reconciliation_chain (test_h37_r5_confirmation.R5ConfirmationTests.test_r5_rejects_confirmation_without_reconciliation_chain)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/[isolated-root]/isolated/code/test_h37_r5_confirmation.py", line 61, in test_r5_rejects_confirmation_without_reconciliation_chain
+    with self.assertRaisesRegex(ValueError, "reconciliation"):
+         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.001s
+
+FAILED (failures=2)

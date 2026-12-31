@@ -57,6 +57,15 @@ def prepare(h4: pd.DataFrame) -> dict:
 
 def simulate(d: dict, p: int, mode: str):
     """位置 p 开盘买入，返回 (净收益, 离场柱位置)；数据不足返回 None。"""
+    result = _simulate_exit(d, p, mode)
+    if result is None:
+        return None
+    net, trigger, _ = result
+    return net, trigger
+
+
+def _simulate_exit(d: dict, p: int, mode: str):
+    """返回净收益、退出触发柱和实际成交所在柱。"""
     o, h, l, c = d["o"], d["h"], d["l"], d["c"]
     entry, n = o[p], len(o)
     hh, armed = -np.inf, False
@@ -65,12 +74,12 @@ def simulate(d: dict, p: int, mode: str):
     for q in range(p, n - 1):
         stop = entry if armed else entry * (1 - SL)
         if l[q] <= stop:
-            return stop / entry - 1 - COST, q
+            return stop / entry - 1 - COST, q, q
         hh = max(hh, h[q])
         if mode == "E6" and hh / entry - 1 >= 0.03:
             armed = True
         if d["ma"][q] or (extra is not None and extra[q]) or (k is not None and c[q] < hh - k * d["atr"][q]):
-            return o[q + 1] / entry - 1 - COST, q
+            return o[q + 1] / entry - 1 - COST, q, q + 1
     return None
 
 
@@ -81,13 +90,15 @@ def run_trades(d: dict, mode: str):
     for p in np.flatnonzero(d["flags"]):
         if p + 1 <= busy or p + 1 >= len(d["o"]):
             continue
-        res = simulate(d, p + 1, mode)
+        res = _simulate_exit(d, p + 1, mode)
         if res is None:
             continue
-        net, q = res
-        path[p + 1:q] = eq * (d["c"][p + 1:q] / d["o"][p + 1] - COST / 2)
+        net, q, fill_bar = res
+        # E0 只在成交柱实现退出；其他审核版保留原曲线口径。
+        mark_end = fill_bar if mode == "E0" else q
+        path[p + 1:mark_end] = eq * (d["c"][p + 1:mark_end] / d["o"][p + 1] - COST / 2)
         eq *= 1 + net
-        path[q] = eq
+        path[mark_end] = eq
         busy = q
         rows.append((p, q - p, net))
     return pd.DataFrame(rows, columns=["p", "bars", "net"]), pd.Series(path).ffill().fillna(1.0)

@@ -1,0 +1,1229 @@
+{
+  "scope": "Offline drill with historical data and synthetic fault injection",
+  "versions": {
+    "python": "3.13.13",
+    "pandas": "3.0.4"
+  },
+  "production_sources_sha256": {
+    "account_provider_config.py": "56a4b09cfa6c334a8bb5b9b65292649c8135a290b1feb1439892aabea74676af",
+    "feishu_app_client.py": "26c9827a35e5cf6a7048b8291595bc0580c511e7b5a8ad97f0608b5092393e1a",
+    "feishu_notifier.py": "87ad4e975e8b54777122b080ce420b111c29548130672abfa8dd8903397f7cb3",
+    "network_preflight.py": "ccf43b9020988136926d5e745bdaf4cdb55ed79f909f323abe2ac5b923683b3f",
+    "scripts/run_h37_bear.py": "247f7144a716e8a61af518ca7934014c25b948f955bbcc1b8c43b008c5b64520",
+    "scripts/run_h37_bottom.py": "d3bc7903b8dad76214df67706d7ec3b96f39a449d2dc2ee75d399ed8b27d7bed",
+    "scripts/run_h37_bottom2.py": "9a8eb28eee100c4663f2dd1a0598e629d6fd531bf883861ef66a54cfce777a72",
+    "scripts/run_h37_bottom_yearly.py": "e8a939db82ef1c4f39257ab9c2c41a93c1aaa9b0823a6425d5faf5f5309f3b24",
+    "scripts/run_h37_regime.py": "fde281fe3071915e4de30e67dca64772a91b0c148b87c6c0f09d172e8ea73ae6",
+    "worker/h37_alert.py": "71ba9899dd472549922d55b84f410587924a52d3ccc00269a7b2cbb75254215f"
+  },
+  "isolation": {
+    "kernel_loopback_bind_denied": true,
+    "kernel_outside_canary_read_denied": true,
+    "kernel_outside_canary_write_denied": true,
+    "sanitized_environment_and_temporary_home": true,
+    "python_guard_self_test": [
+      "socket.__new__",
+      "os.system"
+    ],
+    "blocked_import_socket_probes": [
+      "socket.__new__"
+    ],
+    "local_substitute_self_test": {
+      "REST": 1,
+      "webhook": 1,
+      "WebSocket": 1
+    }
+  },
+  "data": {
+    "sha256": {
+      "btc.csv": "4553ea1c91c7d5c8517eee352a3311258bb8382f7ba33e8289f818eb0db8d983",
+      "baseline.csv": "1d9023ed10f5e705fae502f4c796a96edc2594e85dc8b8b143f75b991c8ad97a"
+    },
+    "d40_prefix_sha256": "0cc55522eb9bae4a8b15de7f1a76aaaee40851c16b6c606e8509305ac4768569",
+    "rows": 20522,
+    "first_open_utc": "2017-08-17T04:00:00+00:00",
+    "last_open_utc": "2026-12-31T00:00:00+00:00",
+    "last_close_utc": "2026-12-31T03:59:59.999000+00:00",
+    "duplicates": 0,
+    "gap_intervals": 8,
+    "missing_bars": 16,
+    "baseline_closed_trades": 103,
+    "nonstandard_close_times": [
+      {
+        "open_utc": "2017-09-06T16:00:00+00:00",
+        "archived_close_utc": "2017-09-06T16:00:00+00:00",
+        "difference_ms": -14399999
+      },
+      {
+        "open_utc": "2018-01-04T00:00:00+00:00",
+        "archived_close_utc": "2018-01-04T03:00:14.838000+00:00",
+        "difference_ms": -3585161
+      },
+      {
+        "open_utc": "2018-02-08T00:00:00+00:00",
+        "archived_close_utc": "2018-02-08T00:28:14.788000+00:00",
+        "difference_ms": -12705211
+      },
+      {
+        "open_utc": "2018-06-26T00:00:00+00:00",
+        "archived_close_utc": "2018-06-26T01:59:59.999000+00:00",
+        "difference_ms": -7200000
+      },
+      {
+        "open_utc": "2018-07-04T00:00:00+00:00",
+        "archived_close_utc": "2018-07-04T00:22:25.551000+00:00",
+        "difference_ms": -13054448
+      },
+      {
+        "open_utc": "2018-10-19T04:00:00+00:00",
+        "archived_close_utc": "2018-10-19T05:59:59.999000+00:00",
+        "difference_ms": -7200000
+      },
+      {
+        "open_utc": "2018-11-14T00:00:00+00:00",
+        "archived_close_utc": "2018-11-14T01:59:59.999000+00:00",
+        "difference_ms": -7200000
+      },
+      {
+        "open_utc": "2019-03-12T00:00:00+00:00",
+        "archived_close_utc": "2019-03-12T01:59:59.999000+00:00",
+        "difference_ms": -7200000
+      },
+      {
+        "open_utc": "2019-05-15T00:00:00+00:00",
+        "archived_close_utc": "2019-05-15T02:59:59.999000+00:00",
+        "difference_ms": -3600000
+      },
+      {
+        "open_utc": "2019-08-15T00:00:00+00:00",
+        "archived_close_utc": "2019-08-15T01:59:59.999000+00:00",
+        "difference_ms": -7200000
+      },
+      {
+        "open_utc": "2019-11-13T00:00:00+00:00",
+        "archived_close_utc": "2019-11-13T01:59:59.999000+00:00",
+        "difference_ms": -7200000
+      },
+      {
+        "open_utc": "2019-11-25T00:00:00+00:00",
+        "archived_close_utc": "2019-11-25T01:59:59.999000+00:00",
+        "difference_ms": -7200000
+      },
+      {
+        "open_utc": "2020-02-19T08:00:00+00:00",
+        "archived_close_utc": "2020-02-19T11:35:32.286000+00:00",
+        "difference_ms": -1467713
+      },
+      {
+        "open_utc": "2020-04-25T00:00:00+00:00",
+        "archived_close_utc": "2020-04-25T01:59:59.999000+00:00",
+        "difference_ms": -7200000
+      },
+      {
+        "open_utc": "2020-06-28T00:00:00+00:00",
+        "archived_close_utc": "2020-06-28T01:59:59.999000+00:00",
+        "difference_ms": -7200000
+      },
+      {
+        "open_utc": "2020-12-21T12:00:00+00:00",
+        "archived_close_utc": "2020-12-21T13:47:20.521000+00:00",
+        "difference_ms": -7959478
+      },
+      {
+        "open_utc": "2021-02-11T00:00:00+00:00",
+        "archived_close_utc": "2021-02-11T03:40:54.773000+00:00",
+        "difference_ms": -1145226
+      },
+      {
+        "open_utc": "2021-04-20T00:00:00+00:00",
+        "archived_close_utc": "2021-04-20T01:59:59.999000+00:00",
+        "difference_ms": -7200000
+      },
+      {
+        "open_utc": "2021-04-25T04:00:00+00:00",
+        "archived_close_utc": "2021-04-25T04:00:58.146000+00:00",
+        "difference_ms": -14341853
+      },
+      {
+        "open_utc": "2021-08-13T00:00:00+00:00",
+        "archived_close_utc": "2021-08-13T01:59:59+00:00",
+        "difference_ms": -7200999
+      },
+      {
+        "open_utc": "2021-09-29T04:00:00+00:00",
+        "archived_close_utc": "2021-09-29T06:59:59.999000+00:00",
+        "difference_ms": -3600000
+      }
+    ]
+  },
+  "comparisons": [
+    {
+      "kind": "A6",
+      "entry_signal_open_utc": "2026-11-14T16:00:00+00:00",
+      "entry_exec_utc": "2026-11-14T20:00:00+00:00",
+      "entry_reference_price": 65727.61,
+      "exit": "均线离场",
+      "exit_trigger_bar_open_utc": "2026-11-18T00:00:00+00:00",
+      "backtest_exit_exec_utc": "2026-11-18T04:00:00+00:00",
+      "worker_exit_event_utc": "2026-11-18T04:00:00+00:00",
+      "exit_reference_price": 64457.68,
+      "net_return": -0.021921104175246904,
+      "baseline_net_return": -0.0219211041752469,
+      "event_source": "local REST replay"
+    },
+    {
+      "kind": "A1",
+      "entry_signal_open_utc": "2026-12-21T16:00:00+00:00",
+      "entry_exec_utc": "2026-12-21T20:00:00+00:00",
+      "entry_reference_price": 44814.72,
+      "exit": "均线离场",
+      "exit_trigger_bar_open_utc": "2026-12-27T20:00:00+00:00",
+      "backtest_exit_exec_utc": "2026-12-28T00:00:00+00:00",
+      "worker_exit_event_utc": "2026-12-28T00:00:00+00:00",
+      "exit_reference_price": 49282.2,
+      "net_return": 0.09708778115761955,
+      "baseline_net_return": 0.0970877811576195,
+      "event_source": "local REST replay"
+    },
+    {
+      "kind": "A1",
+      "entry_signal_open_utc": "2025-03-07T16:00:00+00:00",
+      "entry_exec_utc": "2025-03-07T20:00:00+00:00",
+      "entry_reference_price": 87820.09,
+      "exit": "止损",
+      "exit_trigger_bar_open_utc": "2025-03-09T20:00:00+00:00",
+      "backtest_exit_exec_utc": "2025-03-09T23:59:59.999000+00:00",
+      "worker_exit_event_utc": "2025-03-09T23:59:59.999000+00:00",
+      "exit_reference_price": 80794.4828,
+      "net_return": -0.08259999999999997,
+      "baseline_net_return": -0.0825999999999999,
+      "event_source": "local REST replay"
+    },
+    {
+      "kind": "A1",
+      "entry_signal_open_utc": "2025-03-07T16:00:00+00:00",
+      "entry_exec_utc": "2025-03-07T20:00:00+00:00",
+      "entry_reference_price": 87820.09,
+      "exit": "止损",
+      "exit_trigger_bar_open_utc": "2025-03-09T20:00:00+00:00",
+      "backtest_exit_exec_utc": "2025-03-09T23:59:59.999000+00:00",
+      "worker_exit_event_utc": "2025-03-09T20:00:05+00:00",
+      "exit_reference_price": 80794.4828,
+      "net_return": -0.08259999999999997,
+      "baseline_net_return": -0.0825999999999999,
+      "event_source": "synthetic WebSocket exchange event time"
+    }
+  ],
+  "run_trace": [
+    {
+      "case": "no_signal_heartbeat",
+      "clock_utc": "2026-12-31T00:00:05+00:00",
+      "end_clock_utc": "2026-12-31T00:00:05+00:00",
+      "logs": [
+        "H37 线上生效版启动，飞书Webhook",
+        "已检查至北京时间 2026-12-31 08:00:00，模拟持仓 False"
+      ],
+      "local_notifications": [],
+      "local_rest_requests": [
+        {
+          "served_at_utc": "2026-12-31T00:00:05+00:00",
+          "row_count": 1000,
+          "first_open_utc": "2026-07-17T12:00:00+00:00",
+          "last_open_utc": "2026-12-31T00:00:00+00:00",
+          "missing_open_intervals": 0
+        }
+      ],
+      "local_stream_connections": 0,
+      "sleep_seconds": [
+        14400.0
+      ],
+      "state": {
+        "position": null,
+        "events": [],
+        "last": 1798675200000
+      }
+    },
+    {
+      "case": "no_signal_repeat_same_bar",
+      "clock_utc": "2026-12-31T00:00:05+00:00",
+      "end_clock_utc": "2026-12-31T00:00:05+00:00",
+      "logs": [
+        "H37 线上生效版启动，飞书Webhook",
+        "已检查至北京时间 2026-12-31 08:00:00，模拟持仓 False"
+      ],
+      "local_notifications": [],
+      "local_rest_requests": [
+        {
+          "served_at_utc": "2026-12-31T00:00:05+00:00",
+          "row_count": 1000,
+          "first_open_utc": "2026-07-17T12:00:00+00:00",
+          "last_open_utc": "2026-12-31T00:00:00+00:00",
+          "missing_open_intervals": 0
+        }
+      ],
+      "local_stream_connections": 0,
+      "sleep_seconds": [
+        14400.0
+      ],
+      "state": {
+        "position": null,
+        "events": [],
+        "last": 1798675200000
+      }
+    },
+    {
+      "case": "A6_entry",
+      "clock_utc": "2026-11-14T20:00:05+00:00",
+      "end_clock_utc": "2026-11-14T20:00:05+00:00",
+      "logs": [
+        "H37 线上生效版启动，飞书Webhook",
+        "已检查至北京时间 2026-11-15 04:00:00，模拟持仓 True",
+        "飞书已发 入场 2026-11-15 04:00:00"
+      ],
+      "local_notifications": [
+        "H37 线上生效版模拟入场 · BTCUSDT 现货 · 三重底\n北京时间 2026-11-15 04:00:00 · 参考价 65727.61 USDT\n止损 60469.40 · 4 小时收盘跌破 SMA20 后下一根开盘卖出"
+      ],
+      "local_rest_requests": [
+        {
+          "served_at_utc": "2026-11-14T20:00:05+00:00",
+          "row_count": 1000,
+          "first_open_utc": "2026-06-01T08:00:00+00:00",
+          "last_open_utc": "2026-11-14T20:00:00+00:00",
+          "missing_open_intervals": 0
+        }
+      ],
+      "local_stream_connections": 1,
+      "sleep_seconds": [],
+      "state": {
+        "position": {
+          "time": 1794686400000,
+          "price": 65727.61,
+          "kind": "三重底"
+        },
+        "events": [
+          {
+            "event": "入场",
+            "time": 1794686400000,
+            "price": 65727.61,
+            "kind": "三重底",
+            "net": null,
+            "sent": true
+          }
+        ],
+        "last": 1794686400000
+      }
+    },
+    {
+      "case": "A6_restart_same_bar",
+      "clock_utc": "2026-11-14T20:00:05+00:00",
+      "end_clock_utc": "2026-11-14T20:00:05+00:00",
+      "logs": [
+        "H37 线上生效版启动，飞书Webhook",
+        "已检查至北京时间 2026-11-15 04:00:00，模拟持仓 True"
+      ],
+      "local_notifications": [],
+      "local_rest_requests": [
+        {
+          "served_at_utc": "2026-11-14T20:00:05+00:00",
+          "row_count": 1000,
+          "first_open_utc": "2026-06-01T08:00:00+00:00",
+          "last_open_utc": "2026-11-14T20:00:00+00:00",
+          "missing_open_intervals": 0
+        }
+      ],
+      "local_stream_connections": 1,
+      "sleep_seconds": [],
+      "state": {
+        "position": {
+          "time": 1794686400000,
+          "price": 65727.61,
+          "kind": "三重底"
+        },
+        "events": [
+          {
+            "event": "入场",
+            "time": 1794686400000,
+            "price": 65727.61,
+            "kind": "三重底",
+            "net": null,
+            "sent": true
+          }
+        ],
+        "last": 1794686400000
+      }
+    },
+    {
+      "case": "A6_exit_signal_candle_still_open",
+      "clock_utc": "2026-11-18T00:00:05+00:00",
+      "end_clock_utc": "2026-11-18T00:00:05+00:00",
+      "logs": [
+        "H37 线上生效版启动，飞书Webhook",
+        "已检查至北京时间 2026-11-18 08:00:00，模拟持仓 True"
+      ],
+      "local_notifications": [],
+      "local_rest_requests": [
+        {
+          "served_at_utc": "2026-11-18T00:00:05+00:00",
+          "row_count": 1000,
+          "first_open_utc": "2026-06-04T12:00:00+00:00",
+          "last_open_utc": "2026-11-18T00:00:00+00:00",
+          "missing_open_intervals": 0
+        }
+      ],
+      "local_stream_connections": 1,
+      "sleep_seconds": [],
+      "state": {
+        "position": {
+          "time": 1794686400000,
+          "price": 65727.61,
+          "kind": "三重底"
+        },
+        "events": [
+          {
+            "event": "入场",
+            "time": 1794686400000,
+            "price": 65727.61,
+            "kind": "三重底",
+            "net": null,
+            "sent": true
+          }
+        ],
+        "last": 1794960000000
+      }
+    },
+    {
+      "case": "A6_SMA20_exit",
+      "clock_utc": "2026-11-18T04:00:05+00:00",
+      "end_clock_utc": "2026-11-18T04:00:05+00:00",
+      "logs": [
+        "H37 线上生效版启动，飞书Webhook",
+        "已检查至北京时间 2026-11-18 12:00:00，模拟持仓 False",
+        "飞书已发 均线离场 2026-11-18 12:00:00"
+      ],
+      "local_notifications": [
+        "H37 线上生效版模拟均线离场 · BTCUSDT 现货 · 三重底\n北京时间 2026-11-18 12:00:00 · 参考价 64457.68 USDT\n模拟扣费收益 -2.19%"
+      ],
+      "local_rest_requests": [
+        {
+          "served_at_utc": "2026-11-18T04:00:05+00:00",
+          "row_count": 1000,
+          "first_open_utc": "2026-06-04T16:00:00+00:00",
+          "last_open_utc": "2026-11-18T04:00:00+00:00",
+          "missing_open_intervals": 0
+        }
+      ],
+      "local_stream_connections": 0,
+      "sleep_seconds": [
+        14400.0
+      ],
+      "state": {
+        "position": null,
+        "events": [
+          {
+            "event": "入场",
+            "time": 1794686400000,
+            "price": 65727.61,
+            "kind": "三重底",
+            "net": null,
+            "sent": true
+          },
+          {
+            "event": "均线离场",
+            "time": 1794974400000,
+            "price": 64457.68,
+            "kind": "三重底",
+            "net": -0.021921104175246904,
+            "sent": true
+          }
+        ],
+        "last": 1794974400000
+      }
+    },
+    {
+      "case": "A6_restart_after_exit",
+      "clock_utc": "2026-11-18T04:00:05+00:00",
+      "end_clock_utc": "2026-11-18T04:00:05+00:00",
+      "logs": [
+        "H37 线上生效版启动，飞书Webhook",
+        "已检查至北京时间 2026-11-18 12:00:00，模拟持仓 False"
+      ],
+      "local_notifications": [],
+      "local_rest_requests": [
+        {
+          "served_at_utc": "2026-11-18T04:00:05+00:00",
+          "row_count": 1000,
+          "first_open_utc": "2026-06-04T16:00:00+00:00",
+          "last_open_utc": "2026-11-18T04:00:00+00:00",
+          "missing_open_intervals": 0
+        }
+      ],
+      "local_stream_connections": 0,
+      "sleep_seconds": [
+        14400.0
+      ],
+      "state": {
+        "position": null,
+        "events": [
+          {
+            "event": "入场",
+            "time": 1794686400000,
+            "price": 65727.61,
+            "kind": "三重底",
+            "net": null,
+            "sent": true
+          },
+          {
+            "event": "均线离场",
+            "time": 1794974400000,
+            "price": 64457.68,
+            "kind": "三重底",
+            "net": -0.021921104175246904,
+            "sent": true
+          }
+        ],
+        "last": 1794974400000
+      }
+    },
+    {
+      "case": "A1_catchup_with_complete_bars",
+      "clock_utc": "2026-12-28T00:00:05+00:00",
+      "end_clock_utc": "2026-12-28T00:00:05+00:00",
+      "logs": [
+        "H37 线上生效版启动，飞书Webhook",
+        "已检查至北京时间 2026-12-28 08:00:00，模拟持仓 False",
+        "飞书已发 入场 2026-12-22 04:00:00",
+        "飞书已发 均线离场 2026-12-28 08:00:00"
+      ],
+      "local_notifications": [
+        "H37 线上生效版模拟入场 · BTCUSDT 现货 · 均线买盘\n北京时间 2026-12-22 04:00:00 · 参考价 44814.72 USDT\n止损 41229.54 · 4 小时收盘跌破 SMA20 后下一根开盘卖出",
+        "H37 线上生效版模拟均线离场 · BTCUSDT 现货 · 均线买盘\n北京时间 2026-12-28 08:00:00 · 参考价 49282.20 USDT\n模拟扣费收益 +9.71%"
+      ],
+      "local_rest_requests": [
+        {
+          "served_at_utc": "2026-12-28T00:00:05+00:00",
+          "row_count": 1000,
+          "first_open_utc": "2026-07-14T12:00:00+00:00",
+          "last_open_utc": "2026-12-28T00:00:00+00:00",
+          "missing_open_intervals": 0
+        }
+      ],
+      "local_stream_connections": 0,
+      "sleep_seconds": [
+        14400.0
+      ],
+      "state": {
+        "position": null,
+        "events": [
+          {
+            "event": "入场",
+            "time": 1797883200000,
+            "price": 44814.72,
+            "kind": "均线买盘",
+            "net": null,
+            "sent": true
+          },
+          {
+            "event": "均线离场",
+            "time": 1798416000000,
+            "price": 49282.2,
+            "kind": "均线买盘",
+            "net": 0.09708778115761955,
+            "sent": true
+          }
+        ],
+        "last": 1798416000000
+      }
+    },
+    {
+      "case": "A1_historical_REST_stop_catchup",
+      "clock_utc": "2025-03-10T00:00:05+00:00",
+      "end_clock_utc": "2025-03-10T00:00:05+00:00",
+      "logs": [
+        "H37 线上生效版启动，飞书Webhook",
+        "已检查至北京时间 2025-03-10 08:00:00，模拟持仓 False",
+        "飞书已发 入场 2025-03-08 04:00:00",
+        "飞书已发 止损 2025-03-10 07:59:59"
+      ],
+      "local_notifications": [
+        "H37 线上生效版模拟入场 · BTCUSDT 现货 · 均线买盘\n北京时间 2025-03-08 04:00:00 · 参考价 87820.09 USDT\n止损 80794.48 · 4 小时收盘跌破 SMA20 后下一根开盘卖出",
+        "H37 线上生效版模拟止损 · BTCUSDT 现货 · 均线买盘\n北京时间 2025-03-10 07:59:59 · 参考价 80794.48 USDT\n模拟扣费收益 -8.26%"
+      ],
+      "local_rest_requests": [
+        {
+          "served_at_utc": "2025-03-10T00:00:05+00:00",
+          "row_count": 1000,
+          "first_open_utc": "2024-09-24T12:00:00+00:00",
+          "last_open_utc": "2025-03-10T00:00:00+00:00",
+          "missing_open_intervals": 0
+        }
+      ],
+      "local_stream_connections": 0,
+      "sleep_seconds": [
+        14400.0
+      ],
+      "state": {
+        "position": null,
+        "events": [
+          {
+            "event": "入场",
+            "time": 1741377600000,
+            "price": 87820.09,
+            "kind": "均线买盘",
+            "net": null,
+            "sent": true
+          },
+          {
+            "event": "止损",
+            "time": 1741564799999,
+            "price": 80794.4828,
+            "kind": "均线买盘",
+            "net": -0.08259999999999997,
+            "sent": true
+          }
+        ],
+        "last": 1741564800000
+      }
+    },
+    {
+      "case": "A1_entry_before_WebSocket_stop",
+      "clock_utc": "2025-03-07T20:00:05+00:00",
+      "end_clock_utc": "2025-03-07T20:00:05+00:00",
+      "logs": [
+        "H37 线上生效版启动，飞书Webhook",
+        "已检查至北京时间 2025-03-08 04:00:00，模拟持仓 True",
+        "飞书已发 入场 2025-03-08 04:00:00"
+      ],
+      "local_notifications": [
+        "H37 线上生效版模拟入场 · BTCUSDT 现货 · 均线买盘\n北京时间 2025-03-08 04:00:00 · 参考价 87820.09 USDT\n止损 80794.48 · 4 小时收盘跌破 SMA20 后下一根开盘卖出"
+      ],
+      "local_rest_requests": [
+        {
+          "served_at_utc": "2025-03-07T20:00:05+00:00",
+          "row_count": 1000,
+          "first_open_utc": "2024-09-22T08:00:00+00:00",
+          "last_open_utc": "2025-03-07T20:00:00+00:00",
+          "missing_open_intervals": 0
+        }
+      ],
+      "local_stream_connections": 1,
+      "sleep_seconds": [],
+      "state": {
+        "position": {
+          "time": 1741377600000,
+          "price": 87820.09,
+          "kind": "均线买盘"
+        },
+        "events": [
+          {
+            "event": "入场",
+            "time": 1741377600000,
+            "price": 87820.09,
+            "kind": "均线买盘",
+            "net": null,
+            "sent": true
+          }
+        ],
+        "last": 1741377600000
+      }
+    },
+    {
+      "case": "A1_synthetic_WebSocket_stop",
+      "clock_utc": "2025-03-09T20:00:05+00:00",
+      "end_clock_utc": "2025-03-09T20:00:05+00:00",
+      "logs": [
+        "H37 线上生效版启动，飞书Webhook",
+        "已检查至北京时间 2025-03-10 04:00:00，模拟持仓 True",
+        "飞书已发 止损 2025-03-10 04:00:05",
+        "已检查至北京时间 2025-03-10 04:00:00，模拟持仓 False"
+      ],
+      "local_notifications": [
+        "H37 线上生效版模拟止损 · BTCUSDT 现货 · 均线买盘\n北京时间 2025-03-10 04:00:05 · 参考价 80794.48 USDT\n模拟扣费收益 -8.26%"
+      ],
+      "local_rest_requests": [
+        {
+          "served_at_utc": "2025-03-09T20:00:05+00:00",
+          "row_count": 1000,
+          "first_open_utc": "2024-09-24T08:00:00+00:00",
+          "last_open_utc": "2025-03-09T20:00:00+00:00",
+          "missing_open_intervals": 0
+        },
+        {
+          "served_at_utc": "2025-03-09T20:00:05+00:00",
+          "row_count": 1000,
+          "first_open_utc": "2024-09-24T08:00:00+00:00",
+          "last_open_utc": "2025-03-09T20:00:00+00:00",
+          "missing_open_intervals": 0
+        }
+      ],
+      "local_stream_connections": 1,
+      "sleep_seconds": [
+        14400.0
+      ],
+      "state": {
+        "position": null,
+        "events": [
+          {
+            "event": "入场",
+            "time": 1741377600000,
+            "price": 87820.09,
+            "kind": "均线买盘",
+            "net": null,
+            "sent": true
+          },
+          {
+            "event": "止损",
+            "time": 1741550405000,
+            "price": 80794.4828,
+            "kind": "均线买盘",
+            "net": -0.08259999999999997,
+            "sent": true
+          }
+        ],
+        "last": 1741550400000
+      }
+    },
+    {
+      "case": "true_source_gap",
+      "clock_utc": "2026-12-28T00:00:05+00:00",
+      "end_clock_utc": "2026-12-28T00:00:05+00:00",
+      "logs": [
+        "H37 线上生效版启动，飞书Webhook",
+        "检查异常 ValueError，60 秒后补查"
+      ],
+      "local_notifications": [],
+      "local_rest_requests": [
+        {
+          "served_at_utc": "2026-12-28T00:00:05+00:00",
+          "row_count": 1000,
+          "first_open_utc": "2026-07-14T08:00:00+00:00",
+          "last_open_utc": "2026-12-28T00:00:00+00:00",
+          "missing_open_intervals": 1
+        }
+      ],
+      "local_stream_connections": 0,
+      "sleep_seconds": [
+        60
+      ],
+      "state": {
+        "position": null,
+        "events": [],
+        "last": 1797854400000
+      }
+    },
+    {
+      "case": "stale_current_candle",
+      "clock_utc": "2026-12-28T00:00:05+00:00",
+      "end_clock_utc": "2026-12-28T00:00:05+00:00",
+      "logs": [
+        "H37 线上生效版启动，飞书Webhook",
+        "检查异常 ValueError，60 秒后补查"
+      ],
+      "local_notifications": [],
+      "local_rest_requests": [
+        {
+          "served_at_utc": "2026-12-28T00:00:05+00:00",
+          "row_count": 1000,
+          "first_open_utc": "2026-07-14T08:00:00+00:00",
+          "last_open_utc": "2026-12-27T20:00:00+00:00",
+          "missing_open_intervals": 0
+        }
+      ],
+      "local_stream_connections": 0,
+      "sleep_seconds": [
+        60
+      ],
+      "state": {
+        "position": null,
+        "events": [],
+        "last": 1797854400000
+      }
+    },
+    {
+      "case": "gap_restored_on_next_run",
+      "clock_utc": "2026-12-28T00:00:05+00:00",
+      "end_clock_utc": "2026-12-28T00:00:05+00:00",
+      "logs": [
+        "H37 线上生效版启动，飞书Webhook",
+        "已检查至北京时间 2026-12-28 08:00:00，模拟持仓 False",
+        "飞书已发 入场 2026-12-22 04:00:00",
+        "飞书已发 均线离场 2026-12-28 08:00:00"
+      ],
+      "local_notifications": [
+        "H37 线上生效版模拟入场 · BTCUSDT 现货 · 均线买盘\n北京时间 2026-12-22 04:00:00 · 参考价 44814.72 USDT\n止损 41229.54 · 4 小时收盘跌破 SMA20 后下一根开盘卖出",
+        "H37 线上生效版模拟均线离场 · BTCUSDT 现货 · 均线买盘\n北京时间 2026-12-28 08:00:00 · 参考价 49282.20 USDT\n模拟扣费收益 +9.71%"
+      ],
+      "local_rest_requests": [
+        {
+          "served_at_utc": "2026-12-28T00:00:05+00:00",
+          "row_count": 1000,
+          "first_open_utc": "2026-07-14T12:00:00+00:00",
+          "last_open_utc": "2026-12-28T00:00:00+00:00",
+          "missing_open_intervals": 0
+        }
+      ],
+      "local_stream_connections": 0,
+      "sleep_seconds": [
+        14400.0
+      ],
+      "state": {
+        "position": null,
+        "events": [
+          {
+            "event": "入场",
+            "time": 1797883200000,
+            "price": 44814.72,
+            "kind": "均线买盘",
+            "net": null,
+            "sent": true
+          },
+          {
+            "event": "均线离场",
+            "time": 1798416000000,
+            "price": 49282.2,
+            "kind": "均线买盘",
+            "net": 0.09708778115761955,
+            "sent": true
+          }
+        ],
+        "last": 1798416000000
+      }
+    },
+    {
+      "case": "gap_restored_within_same_worker_loop",
+      "clock_utc": "2026-12-28T00:00:05+00:00",
+      "end_clock_utc": "2026-12-28T00:01:05+00:00",
+      "logs": [
+        "H37 线上生效版启动，飞书Webhook",
+        "检查异常 ValueError，60 秒后补查",
+        "已检查至北京时间 2026-12-28 08:00:00，模拟持仓 False",
+        "飞书已发 入场 2026-12-22 04:00:00",
+        "飞书已发 均线离场 2026-12-28 08:00:00"
+      ],
+      "local_notifications": [
+        "H37 线上生效版模拟入场 · BTCUSDT 现货 · 均线买盘\n北京时间 2026-12-22 04:00:00 · 参考价 44814.72 USDT\n止损 41229.54 · 4 小时收盘跌破 SMA20 后下一根开盘卖出",
+        "H37 线上生效版模拟均线离场 · BTCUSDT 现货 · 均线买盘\n北京时间 2026-12-28 08:00:00 · 参考价 49282.20 USDT\n模拟扣费收益 +9.71%"
+      ],
+      "local_rest_requests": [
+        {
+          "served_at_utc": "2026-12-28T00:00:05+00:00",
+          "row_count": 1000,
+          "first_open_utc": "2026-07-14T08:00:00+00:00",
+          "last_open_utc": "2026-12-28T00:00:00+00:00",
+          "missing_open_intervals": 1
+        },
+        {
+          "served_at_utc": "2026-12-28T00:01:05+00:00",
+          "row_count": 1000,
+          "first_open_utc": "2026-07-14T12:00:00+00:00",
+          "last_open_utc": "2026-12-28T00:00:00+00:00",
+          "missing_open_intervals": 0
+        }
+      ],
+      "local_stream_connections": 0,
+      "sleep_seconds": [
+        60,
+        14340.0
+      ],
+      "state": {
+        "position": null,
+        "events": [
+          {
+            "event": "入场",
+            "time": 1797883200000,
+            "price": 44814.72,
+            "kind": "均线买盘",
+            "net": null,
+            "sent": true
+          },
+          {
+            "event": "均线离场",
+            "time": 1798416000000,
+            "price": 49282.2,
+            "kind": "均线买盘",
+            "net": 0.09708778115761955,
+            "sent": true
+          }
+        ],
+        "last": 1798416000000
+      }
+    },
+    {
+      "case": "saved_cursor_outside_usable_window",
+      "clock_utc": "2026-12-28T00:00:05+00:00",
+      "end_clock_utc": "2026-12-28T00:00:05+00:00",
+      "logs": [
+        "H37 线上生效版启动，飞书Webhook",
+        "检查异常 ValueError，60 秒后补查"
+      ],
+      "local_notifications": [],
+      "local_rest_requests": [
+        {
+          "served_at_utc": "2026-12-28T00:00:05+00:00",
+          "row_count": 1000,
+          "first_open_utc": "2026-07-14T12:00:00+00:00",
+          "last_open_utc": "2026-12-28T00:00:00+00:00",
+          "missing_open_intervals": 0
+        }
+      ],
+      "local_stream_connections": 0,
+      "sleep_seconds": [
+        60
+      ],
+      "state": {
+        "position": null,
+        "events": [],
+        "last": 1788336000000
+      }
+    },
+    {
+      "case": "local_delivery_failure",
+      "clock_utc": "2026-11-14T20:00:05+00:00",
+      "end_clock_utc": "2026-11-14T20:00:05+00:00",
+      "logs": [
+        "H37 线上生效版启动，飞书Webhook",
+        "已检查至北京时间 2026-11-15 04:00:00，模拟持仓 True",
+        "飞书待发 入场 2026-11-15 04:00:00"
+      ],
+      "local_notifications": [
+        "H37 线上生效版模拟入场 · BTCUSDT 现货 · 三重底\n北京时间 2026-11-15 04:00:00 · 参考价 65727.61 USDT\n止损 60469.40 · 4 小时收盘跌破 SMA20 后下一根开盘卖出"
+      ],
+      "local_rest_requests": [
+        {
+          "served_at_utc": "2026-11-14T20:00:05+00:00",
+          "row_count": 1000,
+          "first_open_utc": "2026-06-01T08:00:00+00:00",
+          "last_open_utc": "2026-11-14T20:00:00+00:00",
+          "missing_open_intervals": 0
+        }
+      ],
+      "local_stream_connections": 1,
+      "sleep_seconds": [],
+      "state": {
+        "position": {
+          "time": 1794686400000,
+          "price": 65727.61,
+          "kind": "三重底"
+        },
+        "events": [
+          {
+            "event": "入场",
+            "time": 1794686400000,
+            "price": 65727.61,
+            "kind": "三重底",
+            "net": null,
+            "sent": false
+          }
+        ],
+        "last": 1794686400000
+      }
+    },
+    {
+      "case": "delivery_retry_after_state_reload",
+      "clock_utc": "2026-11-14T20:00:05+00:00",
+      "end_clock_utc": "2026-11-14T20:00:05+00:00",
+      "logs": [
+        "H37 线上生效版启动，飞书Webhook",
+        "已检查至北京时间 2026-11-15 04:00:00，模拟持仓 True",
+        "飞书已发 入场 2026-11-15 04:00:00"
+      ],
+      "local_notifications": [
+        "H37 线上生效版模拟入场 · BTCUSDT 现货 · 三重底\n北京时间 2026-11-15 04:00:00 · 参考价 65727.61 USDT\n止损 60469.40 · 4 小时收盘跌破 SMA20 后下一根开盘卖出"
+      ],
+      "local_rest_requests": [
+        {
+          "served_at_utc": "2026-11-14T20:00:05+00:00",
+          "row_count": 1000,
+          "first_open_utc": "2026-06-01T08:00:00+00:00",
+          "last_open_utc": "2026-11-14T20:00:00+00:00",
+          "missing_open_intervals": 0
+        }
+      ],
+      "local_stream_connections": 1,
+      "sleep_seconds": [],
+      "state": {
+        "position": {
+          "time": 1794686400000,
+          "price": 65727.61,
+          "kind": "三重底"
+        },
+        "events": [
+          {
+            "event": "入场",
+            "time": 1794686400000,
+            "price": 65727.61,
+            "kind": "三重底",
+            "net": null,
+            "sent": true
+          }
+        ],
+        "last": 1794686400000
+      }
+    },
+    {
+      "case": "delivered_state_reload",
+      "clock_utc": "2026-11-14T20:00:05+00:00",
+      "end_clock_utc": "2026-11-14T20:00:05+00:00",
+      "logs": [
+        "H37 线上生效版启动，飞书Webhook",
+        "已检查至北京时间 2026-11-15 04:00:00，模拟持仓 True"
+      ],
+      "local_notifications": [],
+      "local_rest_requests": [
+        {
+          "served_at_utc": "2026-11-14T20:00:05+00:00",
+          "row_count": 1000,
+          "first_open_utc": "2026-06-01T08:00:00+00:00",
+          "last_open_utc": "2026-11-14T20:00:00+00:00",
+          "missing_open_intervals": 0
+        }
+      ],
+      "local_stream_connections": 1,
+      "sleep_seconds": [],
+      "state": {
+        "position": {
+          "time": 1794686400000,
+          "price": 65727.61,
+          "kind": "三重底"
+        },
+        "events": [
+          {
+            "event": "入场",
+            "time": 1794686400000,
+            "price": 65727.61,
+            "kind": "三重底",
+            "net": null,
+            "sent": true
+          }
+        ],
+        "last": 1794686400000
+      }
+    },
+    {
+      "case": "accepted_but_sent_flag_not_persisted",
+      "clock_utc": "2026-11-14T20:00:05+00:00",
+      "end_clock_utc": "2026-11-14T20:00:05+00:00",
+      "logs": [
+        "H37 线上生效版启动，飞书Webhook",
+        "已检查至北京时间 2026-11-15 04:00:00，模拟持仓 True",
+        "飞书已发 入场 2026-11-15 04:00:00"
+      ],
+      "local_notifications": [
+        "H37 线上生效版模拟入场 · BTCUSDT 现货 · 三重底\n北京时间 2026-11-15 04:00:00 · 参考价 65727.61 USDT\n止损 60469.40 · 4 小时收盘跌破 SMA20 后下一根开盘卖出"
+      ],
+      "local_rest_requests": [
+        {
+          "served_at_utc": "2026-11-14T20:00:05+00:00",
+          "row_count": 1000,
+          "first_open_utc": "2026-06-01T08:00:00+00:00",
+          "last_open_utc": "2026-11-14T20:00:00+00:00",
+          "missing_open_intervals": 0
+        }
+      ],
+      "local_stream_connections": 1,
+      "sleep_seconds": [],
+      "state": {
+        "position": {
+          "time": 1794686400000,
+          "price": 65727.61,
+          "kind": "三重底"
+        },
+        "events": [
+          {
+            "event": "入场",
+            "time": 1794686400000,
+            "price": 65727.61,
+            "kind": "三重底",
+            "net": null,
+            "sent": true
+          }
+        ],
+        "last": 1794686400000
+      }
+    },
+    {
+      "case": "invalid_state",
+      "exception": "JSONDecodeError",
+      "escaped_worker_retry_loop": true
+    }
+  ],
+  "review_boundaries": [
+    {
+      "case": "below_both_thresholds_29_closed_1_open",
+      "closed_trades": 29,
+      "open_positions": 1,
+      "synthetic_observation_at_utc": "2030-12-15T04:00:00+00:00",
+      "synthetic_anniversary_utc": "2031-01-15T04:00:00+00:00",
+      "completed_months": 11,
+      "thresholds_reached": [],
+      "trade_net_mean": 0.01,
+      "strategy_utc_daily_sharpe": 12.236976331741012,
+      "holding_utc_daily_sharpe": 6.048960118425923,
+      "frozen_numeric_test": null,
+      "production_decision": null
+    },
+    {
+      "case": "30th_trade_first",
+      "closed_trades": 30,
+      "open_positions": 0,
+      "synthetic_observation_at_utc": "2030-12-15T04:00:00+00:00",
+      "synthetic_anniversary_utc": "2031-01-15T04:00:00+00:00",
+      "completed_months": 11,
+      "thresholds_reached": [
+        "30 trades"
+      ],
+      "trade_net_mean": 0.01,
+      "strategy_utc_daily_sharpe": 12.236976331741012,
+      "holding_utc_daily_sharpe": 6.048960118425923,
+      "frozen_numeric_test": true,
+      "production_decision": null
+    },
+    {
+      "case": "12_months_first",
+      "closed_trades": 29,
+      "open_positions": 0,
+      "synthetic_observation_at_utc": "2031-01-15T04:00:00+00:00",
+      "synthetic_anniversary_utc": "2031-01-15T04:00:00+00:00",
+      "completed_months": 12,
+      "thresholds_reached": [
+        "12 months"
+      ],
+      "trade_net_mean": -0.01,
+      "strategy_utc_daily_sharpe": 12.236976331741012,
+      "holding_utc_daily_sharpe": 6.048960118425923,
+      "frozen_numeric_test": false,
+      "production_decision": null
+    },
+    {
+      "case": "thresholds_same_time",
+      "closed_trades": 30,
+      "open_positions": 0,
+      "synthetic_observation_at_utc": "2031-01-15T04:00:00+00:00",
+      "synthetic_anniversary_utc": "2031-01-15T04:00:00+00:00",
+      "completed_months": 12,
+      "thresholds_reached": [
+        "30 trades",
+        "12 months"
+      ],
+      "trade_net_mean": 0.01,
+      "strategy_utc_daily_sharpe": 12.236976331741012,
+      "holding_utc_daily_sharpe": 6.048960118425923,
+      "frozen_numeric_test": true,
+      "production_decision": null
+    },
+    {
+      "case": "zero_trades_at_12_months",
+      "closed_trades": 0,
+      "open_positions": 0,
+      "synthetic_observation_at_utc": "2031-01-15T04:00:00+00:00",
+      "synthetic_anniversary_utc": "2031-01-15T04:00:00+00:00",
+      "completed_months": 12,
+      "thresholds_reached": [
+        "12 months"
+      ],
+      "trade_net_mean": null,
+      "strategy_utc_daily_sharpe": null,
+      "holding_utc_daily_sharpe": 6.048960118425923,
+      "frozen_numeric_test": null,
+      "production_decision": null
+    },
+    {
+      "case": "zero_strategy_volatility",
+      "closed_trades": 30,
+      "open_positions": 0,
+      "synthetic_observation_at_utc": "2030-12-15T04:00:00+00:00",
+      "synthetic_anniversary_utc": "2031-01-15T04:00:00+00:00",
+      "completed_months": 11,
+      "thresholds_reached": [
+        "30 trades"
+      ],
+      "trade_net_mean": 0.01,
+      "strategy_utc_daily_sharpe": null,
+      "holding_utc_daily_sharpe": 6.048960118425923,
+      "frozen_numeric_test": null,
+      "production_decision": null
+    },
+    {
+      "case": "zero_hold_volatility",
+      "closed_trades": 30,
+      "open_positions": 0,
+      "synthetic_observation_at_utc": "2030-12-15T04:00:00+00:00",
+      "synthetic_anniversary_utc": "2031-01-15T04:00:00+00:00",
+      "completed_months": 11,
+      "thresholds_reached": [
+        "30 trades"
+      ],
+      "trade_net_mean": 0.01,
+      "strategy_utc_daily_sharpe": 12.236976331741012,
+      "holding_utc_daily_sharpe": null,
+      "frozen_numeric_test": null,
+      "production_decision": null
+    },
+    {
+      "case": "insufficient_daily_samples",
+      "closed_trades": 30,
+      "open_positions": 0,
+      "synthetic_observation_at_utc": "2030-12-15T04:00:00+00:00",
+      "synthetic_anniversary_utc": "2031-01-15T04:00:00+00:00",
+      "completed_months": 11,
+      "thresholds_reached": [
+        "30 trades"
+      ],
+      "trade_net_mean": 0.01,
+      "strategy_utc_daily_sharpe": null,
+      "holding_utc_daily_sharpe": 6.048960118425923,
+      "frozen_numeric_test": null,
+      "production_decision": null
+    },
+    {
+      "case": "mean_exactly_zero",
+      "closed_trades": 30,
+      "open_positions": 0,
+      "synthetic_observation_at_utc": "2030-12-15T04:00:00+00:00",
+      "synthetic_anniversary_utc": "2031-01-15T04:00:00+00:00",
+      "completed_months": 11,
+      "thresholds_reached": [
+        "30 trades"
+      ],
+      "trade_net_mean": 0,
+      "strategy_utc_daily_sharpe": 12.236976331741012,
+      "holding_utc_daily_sharpe": 6.048960118425923,
+      "frozen_numeric_test": false,
+      "production_decision": null
+    },
+    {
+      "case": "sharpe_below_hold",
+      "closed_trades": 30,
+      "open_positions": 0,
+      "synthetic_observation_at_utc": "2030-12-15T04:00:00+00:00",
+      "synthetic_anniversary_utc": "2031-01-15T04:00:00+00:00",
+      "completed_months": 11,
+      "thresholds_reached": [
+        "30 trades"
+      ],
+      "trade_net_mean": 0.01,
+      "strategy_utc_daily_sharpe": 6.048960118425923,
+      "holding_utc_daily_sharpe": 12.236976331741012,
+      "frozen_numeric_test": false,
+      "production_decision": null
+    },
+    {
+      "case": "sharpe_exactly_equal",
+      "closed_trades": 30,
+      "open_positions": 0,
+      "synthetic_observation_at_utc": "2030-12-15T04:00:00+00:00",
+      "synthetic_anniversary_utc": "2031-01-15T04:00:00+00:00",
+      "completed_months": 11,
+      "thresholds_reached": [
+        "30 trades"
+      ],
+      "trade_net_mean": 0.01,
+      "strategy_utc_daily_sharpe": 12.236976331741012,
+      "holding_utc_daily_sharpe": 12.236976331741012,
+      "frozen_numeric_test": true,
+      "production_decision": null
+    }
+  ],
+  "guard_hits_during_replay": [],
+  "real_forward_events_added": 0,
+  "real_forward_trades_added": 0
+}

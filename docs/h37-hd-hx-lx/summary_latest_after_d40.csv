@@ -1,0 +1,4 @@
+rule,raw_signals_after_d40,trades_after_d40,open_n,status
+baseline,0,0,0,无新信号/空仓
+HX,0,0,0,无新信号/空仓
+LX,0,0,0,无新信号/空仓

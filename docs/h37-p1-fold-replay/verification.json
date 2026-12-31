@@ -1,0 +1,63 @@
+{
+  "accounting_method": "corrected E0; old NAV reconstructed from archived mark deltas",
+  "cohort_trade_field_discrepancies": 0,
+  "d40_prefix_sha256": "0cc55522eb9bae4a8b15de7f1a76aaaee40851c16b6c606e8509305ac4768569",
+  "d40_prior_missing_bars": 16,
+  "d40_prior_nonstandard_close_count": 21,
+  "evidence_row_counts": {
+    "changed_bars": 138,
+    "daily": 5469,
+    "metrics": 36,
+    "trades": 140
+  },
+  "fold_boundary_position_carries": 0,
+  "isolation": {
+    "loopback_bind_denied": true,
+    "outside_read_denied": true,
+    "outside_write_denied": true
+  },
+  "legacy_execution": "none",
+  "lock_sha256": "cd7c822b3f711342be69ca00be870be06f82f44d46dd24e2813098b6b50b29ae",
+  "outputs_sha256": {
+    "changed_bars.csv": "5915459bf77f01a771b4f4597d0f2ec022f3dca4686204eb42f9240ee4d487a6",
+    "daily.csv": "0b6ec52a2ad5281af9d98276e82cc0bb84047061a1083a83126d43d2f3ccc2f3",
+    "metrics.csv": "420fcdf4be319197fa0e1a36f1d5a19e674ea9379e916940a7fa1a002b6f6ebe",
+    "trades.csv": "069b8e0c49a9f4be6366ab7795c38f74136dba961d234f410b5c98b9d366fb3e"
+  },
+  "source_changes": "none",
+  "verified_paths": 27,
+  "verified_sha256": {
+    "docs/h37-buyflow/ret20_recheck.csv": "a268a5e9e240e472763aea580ce8a9637b7e12fcba5d60c7b0c0802a41d08506",
+    "docs/h37-e0-full/changed_bars.csv": "48057c0d65bb29a77eef97ced8e8bd5bcdcd1da44588a93f9eb430ca345f688e",
+    "docs/h37-e0-full/daily.csv": "658925fdb16425f01924d8e07aa1a57c6f4bea362ad27d78a3f10cef072fcf08",
+    "docs/h37-e0-full/manifest.json": "bfbe7845ce5aa85a063e1ee105555956bfaebf903fe2a9d8a0c471b9b6c83fe1",
+    "docs/h37-e0-full/metrics.csv": "e6540887dd1de2cd9ed6f50bb1da72b554d3c3de26b2676a8bd8640ec00ec572",
+    "docs/h37-e0-full/trades.csv": "eb7f368c6c7297c092561ac338abfe7867f3e297861ec807fdd54f305655950c",
+    "docs/h37-healthcheck/trades_baseline.csv": "1d9023ed10f5e705fae502f4c796a96edc2594e85dc8b8b143f75b991c8ad97a",
+    "docs/h37-p1-fold-lock/manifest.json": "cd7c822b3f711342be69ca00be870be06f82f44d46dd24e2813098b6b50b29ae",
+    "docs/h37-winrate/fixed_candidate_yearly.csv": "0692ee3deab2de9ae16455ec77c5ca115ae1e7b0f4a289c2c63f3e783804cb32",
+    "docs/h37-winrate/removed_trades.csv": "3427ceb66aa71f22f71463ee405256e683d0c95fff68f17784d152101079eaa8",
+    "docs/h37-winrate/rules.csv": "169482239df212c605c7d77e77889f3735a2305cce919e02d0f752c6fcb61904",
+    "docs/h37-winrate/summary.json": "c7d7cc1a92aa73e79363b00c5e0b4fcd77ce8f2df93fc4df445f25bfe15a6458",
+    "docs/h37-winrate/trades.csv": "7b04869602b93ed0e66e435e8a8ca02bf8d1f9d8e5fba80e76daece440a228f0",
+    "docs/h37-winrate/walkforward.csv": "e821c082bc6492c260139bd7da5aa3bfb2a1440bdf4af062765e9a703b4b4e61",
+    "docs/h37-winrate/walkforward_oos_trades.csv": "e8799bbf56f57023222070b42b690966c9360327219df95b63f7b4c78ca05a9a",
+    "stock_screener/data/research/archives/H37/reg_ext_20261231/raw/4h.csv": "4553ea1c91c7d5c8517eee352a3311258bb8382f7ba33e8289f818eb0db8d983",
+    "stock_screener/scripts/run_h37_bear.py": "247f7144a716e8a61af518ca7934014c25b948f955bbcc1b8c43b008c5b64520",
+    "stock_screener/scripts/run_h37_bottom.py": "d3bc7903b8dad76214df67706d7ec3b96f39a449d2dc2ee75d399ed8b27d7bed",
+    "stock_screener/scripts/run_h37_bottom2.py": "9a8eb28eee100c4663f2dd1a0598e629d6fd531bf883861ef66a54cfce777a72",
+    "stock_screener/scripts/run_h37_bottom_yearly.py": "e8a939db82ef1c4f39257ab9c2c41a93c1aaa9b0823a6425d5faf5f5309f3b24",
+    "stock_screener/scripts/run_h37_fakeout.py": "b6ab3c14ea2a61df904c5f763a06715ea89a49d79af167ee36cd7a192d359e56",
+    "stock_screener/scripts/run_h37_live_buyflow.py": "81d17d5c382b735206f97a966940620b1facc6b1dc5d8db4072566cf30b221f9",
+    "stock_screener/scripts/run_h37_live_healthcheck.py": "3b28f64e35c9824f8bc2a7487bd12169501a603e745aa251fbe1eaa4dc9ff4ba",
+    "stock_screener/scripts/run_h37_live_winrate.py": "93bf539160ef340f10a0f0403e5ab4e516ec318fc4bd03a226969efd86b039ba",
+    "stock_screener/scripts/run_h37_ma_exit.py": "e4536a824da7860278437ed99c8a259c823208c2849e875e89cbef6c99bf8ce2",
+    "stock_screener/scripts/run_h37_oos.py": "5b0290d341fa051838fb81bd79761a9f1b51f176f13f61288f8393386170bea4",
+    "stock_screener/scripts/run_h37_regime.py": "fde281fe3071915e4de30e67dca64772a91b0c148b87c6c0f09d172e8ea73ae6"
+  },
+  "versions": {
+    "numpy": "2.4.4",
+    "pandas": "2.3.3",
+    "python": "3.14.4"
+  }
+}

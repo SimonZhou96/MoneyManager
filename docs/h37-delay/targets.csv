@@ -1,0 +1,7 @@
+scope,rule,baseline_win_rate,candidate_win_rate,win_rate_gt_baseline_same_period,payoff,payoff_ge1,lost_original_45_winners_final,lost_original_winners_le4,lost_same_period_winners_final,primary_target_pass,win_rate_ge50,sharpe_gt1,all_extended_target_pass
+full,rule3_unconditional_delay,0.4368932038834951,0.4563106796116505,True,2.7648457726337106,True,6,False,6,False,False,False,False
+full,rule1_t1_below_sma20,0.4368932038834951,0.38961038961038963,False,3.6962307651826563,True,16,False,16,False,False,False,False
+full,rule2_t1_below_signal_low,0.4368932038834951,0.42857142857142855,False,2.9332299982156362,True,8,False,8,False,False,False,False
+2022_2026,rule3_unconditional_delay,0.4423076923076923,0.4807692307692308,True,2.5424761702448726,True,6,False,2,False,False,False,False
+2022_2026,rule1_t1_below_sma20,0.4423076923076923,0.42105263157894735,False,3.5386529722352886,True,16,False,8,False,False,False,False
+2022_2026,rule2_t1_below_signal_low,0.4423076923076923,0.4444444444444444,True,2.532871827757048,True,8,False,4,False,False,False,False

@@ -1,0 +1,2 @@
+rule,n_closed,wins,losses,win_rate,avg_win,avg_loss,payoff,mean_net,closed_compound,account_return,sharpe,max_drawdown,avg_bars,avg_days,old_record_n,old_record_win_rate,old_record_payoff,old_record_mean,old_record_compound,old_record_sharpe,old_record_maxdd,old_record_avg_days
+rule1_two_below_X6_closed_only,99,43,56,0.43434343434343436,0.06333619632030477,-0.021872520300387742,2.8956972242097763,0.015137326312640323,2.697495516473304,2.697495516473304,0.7965892968340933,-0.2346401809160027,19.393939393939394,3.2323232323232323,99,43.4,2.9,1.52,271.0,0.8,23.2,3.2

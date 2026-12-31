@@ -1,0 +1,37 @@
+{
+  "python": "3.14.4",
+  "numpy": "2.4.4",
+  "pandas": "2.3.3",
+  "old_git_commit": "bf5363bfac03af443f882771eb970a6789241c77",
+  "old_source_sha256": "55794d91a0660066af057d244422b4b51881323322216e923e7ef26c838a745a",
+  "d40_prefix_sha256": "0cc55522eb9bae4a8b15de7f1a76aaaee40851c16b6c606e8509305ac4768569",
+  "market_rows_d40": 20504,
+  "market_rows_extended": 20522,
+  "first_open_utc": "2017-08-17T04:00:00+00:00",
+  "first_performance_open_utc": "2017-10-06T04:00:00+00:00",
+  "d40_last_open_utc": "2026-12-28T00:00:00+00:00",
+  "d40_last_close_utc": "2026-12-28T03:59:59.999000+00:00",
+  "ext_last_open_utc": "2026-12-31T00:00:00+00:00",
+  "ext_last_close_utc": "2026-12-31T03:59:59.999000+00:00",
+  "input_sha256": {
+    "stock_screener/data/research/archives/H37/reg_ext_20261231/raw/4h.csv": "4553ea1c91c7d5c8517eee352a3311258bb8382f7ba33e8289f818eb0db8d983",
+    "docs/h37-healthcheck/trades_baseline.csv": "1d9023ed10f5e705fae502f4c796a96edc2594e85dc8b8b143f75b991c8ad97a",
+    "docs/h37-winrate/walkforward_oos_trades.csv": "e8799bbf56f57023222070b42b690966c9360327219df95b63f7b4c78ca05a9a",
+    "docs/h37-winrate/summary.json": "c7d7cc1a92aa73e79363b00c5e0b4fcd77ce8f2df93fc4df445f25bfe15a6458",
+    "docs/h37-healthcheck/summary.json": "5df9c2be8a29dde1bc4c5381c4fbc90038a2dcd30b7a42dbaeb809238ddfee2b",
+    "docs/h37-healthcheck/nav_daily.csv": "bef545f5bd06a92cfd9e600c260a95ba4b92e491eb0aafb54722e9125c2cf3d3",
+    "docs/h37-healthcheck/benchmark_summary.csv": "bcec9c479a149e8c9d014c669d4e5f0ddb189670b76c7d31c240cf3e5312aa49",
+    "docs/h37-buyflow/ret20_recheck.csv": "a268a5e9e240e472763aea580ce8a9637b7e12fcba5d60c7b0c0802a41d08506"
+  },
+  "source_sha256": {
+    "stock_screener/scripts/run_h37_fakeout.py": "b6ab3c14ea2a61df904c5f763a06715ea89a49d79af167ee36cd7a192d359e56",
+    "stock_screener/scripts/run_h37_bottom.py": "d3bc7903b8dad76214df67706d7ec3b96f39a449d2dc2ee75d399ed8b27d7bed",
+    "stock_screener/scripts/run_h37_regime.py": "fde281fe3071915e4de30e67dca64772a91b0c148b87c6c0f09d172e8ea73ae6",
+    "stock_screener/scripts/run_h37_live_healthcheck.py": "3b28f64e35c9824f8bc2a7487bd12169501a603e745aa251fbe1eaa4dc9ff4ba",
+    "stock_screener/scripts/run_h37_ma_exit.py": "e4536a824da7860278437ed99c8a259c823208c2849e875e89cbef6c99bf8ce2",
+    "stock_screener/scripts/run_h37_bear.py": "247f7144a716e8a61af518ca7934014c25b948f955bbcc1b8c43b008c5b64520"
+  },
+  "numerical_tolerance_absolute": 1e-12,
+  "frozen_fee_bp_per_side": 10,
+  "frozen_slippage_bp_per_side": 3
+}

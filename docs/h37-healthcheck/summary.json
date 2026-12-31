@@ -1,0 +1,290 @@
+{
+  "data_audit": {
+    "checked_at_utc": "2026-12-31T06:58:48.576784+00:00",
+    "checked_at_cst": "2026-12-31T14:58:48.576784+08:00",
+    "latest_closed_open_utc": "2026-12-31T00:00:00+00:00",
+    "latest_closed_open_cst": "2026-12-31T08:00:00+08:00",
+    "latest_closed_close_utc": "2026-12-31T03:59:59.999000+00:00",
+    "latest_closed_close_cst": "2026-12-31T11:59:59.999000+08:00",
+    "original_path": "/Users/meng.zhou/Desktop/goworkspace/src/github.com/SimonZhou96/MoneyManager/stock_screener/data/research/archives/H37/reg/raw/4h.csv",
+    "original_sha256_before": "0cc55522eb9bae4a8b15de7f1a76aaaee40851c16b6c606e8509305ac4768569",
+    "original_sha256_after": "0cc55522eb9bae4a8b15de7f1a76aaaee40851c16b6c606e8509305ac4768569",
+    "original_unchanged": true,
+    "original_rows": 20504,
+    "original_last_open_utc": "2026-12-28T00:00:00+00:00",
+    "extended_path": "stock_screener/data/research/archives/H37/reg_ext_20261231/raw/4h.csv",
+    "extended_sha256": "4553ea1c91c7d5c8517eee352a3311258bb8382f7ba33e8289f818eb0db8d983",
+    "extended_rows": 20522,
+    "extended_first_open_utc": "2017-08-17T04:00:00+00:00",
+    "extended_last_open_utc": "2026-12-31T00:00:00+00:00",
+    "extended_last_open_cst": "2026-12-31T08:00:00+08:00",
+    "extended_last_close_utc": "2026-12-31T03:59:59.999000+00:00",
+    "extended_last_close_cst": "2026-12-31T11:59:59.999000+08:00",
+    "fetch_performed_rows": 0,
+    "freshness_stale_bars": 0,
+    "duplicates": 0,
+    "all_open_times_4h_aligned": true,
+    "original_gap_stats": {
+      "n_gaps": 8,
+      "missing_bars": 16,
+      "max_single_gap": 7,
+      "gaps": [
+        {
+          "prev_open_utc": "2018-02-08T00:00:00+00:00",
+          "next_open_utc": "2018-02-09T08:00:00+00:00",
+          "prev_open_cst": "2018-02-08T08:00:00+08:00",
+          "next_open_cst": "2018-02-09T16:00:00+08:00",
+          "missing_bars": 7
+        },
+        {
+          "prev_open_utc": "2018-06-26T00:00:00+00:00",
+          "next_open_utc": "2018-06-26T12:00:00+00:00",
+          "prev_open_cst": "2018-06-26T08:00:00+08:00",
+          "next_open_cst": "2018-06-26T20:00:00+08:00",
+          "missing_bars": 2
+        },
+        {
+          "prev_open_utc": "2018-07-04T00:00:00+00:00",
+          "next_open_utc": "2018-07-04T08:00:00+00:00",
+          "prev_open_cst": "2018-07-04T08:00:00+08:00",
+          "next_open_cst": "2018-07-04T16:00:00+08:00",
+          "missing_bars": 1
+        },
+        {
+          "prev_open_utc": "2018-11-14T00:00:00+00:00",
+          "next_open_utc": "2018-11-14T08:00:00+00:00",
+          "prev_open_cst": "2018-11-14T08:00:00+08:00",
+          "next_open_cst": "2018-11-14T16:00:00+08:00",
+          "missing_bars": 1
+        },
+        {
+          "prev_open_utc": "2019-03-12T00:00:00+00:00",
+          "next_open_utc": "2019-03-12T08:00:00+00:00",
+          "prev_open_cst": "2019-03-12T08:00:00+08:00",
+          "next_open_cst": "2019-03-12T16:00:00+08:00",
+          "missing_bars": 1
+        },
+        {
+          "prev_open_utc": "2019-05-15T00:00:00+00:00",
+          "next_open_utc": "2019-05-15T12:00:00+00:00",
+          "prev_open_cst": "2019-05-15T08:00:00+08:00",
+          "next_open_cst": "2019-05-15T20:00:00+08:00",
+          "missing_bars": 2
+        },
+        {
+          "prev_open_utc": "2019-08-15T00:00:00+00:00",
+          "next_open_utc": "2019-08-15T08:00:00+00:00",
+          "prev_open_cst": "2019-08-15T08:00:00+08:00",
+          "next_open_cst": "2019-08-15T16:00:00+08:00",
+          "missing_bars": 1
+        },
+        {
+          "prev_open_utc": "2020-02-19T08:00:00+00:00",
+          "next_open_utc": "2020-02-19T16:00:00+00:00",
+          "prev_open_cst": "2020-02-19T16:00:00+08:00",
+          "next_open_cst": "2020-02-20T00:00:00+08:00",
+          "missing_bars": 1
+        }
+      ]
+    },
+    "extended_gap_stats": {
+      "n_gaps": 8,
+      "missing_bars": 16,
+      "max_single_gap": 7,
+      "gaps": [
+        {
+          "prev_open_utc": "2018-02-08T00:00:00+00:00",
+          "next_open_utc": "2018-02-09T08:00:00+00:00",
+          "prev_open_cst": "2018-02-08T08:00:00+08:00",
+          "next_open_cst": "2018-02-09T16:00:00+08:00",
+          "missing_bars": 7
+        },
+        {
+          "prev_open_utc": "2018-06-26T00:00:00+00:00",
+          "next_open_utc": "2018-06-26T12:00:00+00:00",
+          "prev_open_cst": "2018-06-26T08:00:00+08:00",
+          "next_open_cst": "2018-06-26T20:00:00+08:00",
+          "missing_bars": 2
+        },
+        {
+          "prev_open_utc": "2018-07-04T00:00:00+00:00",
+          "next_open_utc": "2018-07-04T08:00:00+00:00",
+          "prev_open_cst": "2018-07-04T08:00:00+08:00",
+          "next_open_cst": "2018-07-04T16:00:00+08:00",
+          "missing_bars": 1
+        },
+        {
+          "prev_open_utc": "2018-11-14T00:00:00+00:00",
+          "next_open_utc": "2018-11-14T08:00:00+00:00",
+          "prev_open_cst": "2018-11-14T08:00:00+08:00",
+          "next_open_cst": "2018-11-14T16:00:00+08:00",
+          "missing_bars": 1
+        },
+        {
+          "prev_open_utc": "2019-03-12T00:00:00+00:00",
+          "next_open_utc": "2019-03-12T08:00:00+00:00",
+          "prev_open_cst": "2019-03-12T08:00:00+08:00",
+          "next_open_cst": "2019-03-12T16:00:00+08:00",
+          "missing_bars": 1
+        },
+        {
+          "prev_open_utc": "2019-05-15T00:00:00+00:00",
+          "next_open_utc": "2019-05-15T12:00:00+00:00",
+          "prev_open_cst": "2019-05-15T08:00:00+08:00",
+          "next_open_cst": "2019-05-15T20:00:00+08:00",
+          "missing_bars": 2
+        },
+        {
+          "prev_open_utc": "2019-08-15T00:00:00+00:00",
+          "next_open_utc": "2019-08-15T08:00:00+00:00",
+          "prev_open_cst": "2019-08-15T08:00:00+08:00",
+          "next_open_cst": "2019-08-15T16:00:00+08:00",
+          "missing_bars": 1
+        },
+        {
+          "prev_open_utc": "2020-02-19T08:00:00+00:00",
+          "next_open_utc": "2020-02-19T16:00:00+00:00",
+          "prev_open_cst": "2020-02-19T16:00:00+08:00",
+          "next_open_cst": "2020-02-20T00:00:00+08:00",
+          "missing_bars": 1
+        }
+      ]
+    },
+    "original_prefix_matches_extended": true,
+    "extended_rows_after_original_last": 18,
+    "added_segment_gap_stats": {
+      "n_gaps": 0,
+      "missing_bars": 0,
+      "max_single_gap": 0,
+      "gaps": []
+    },
+    "source": "Binance public klines data-api.binance.vision"
+  },
+  "reproduction": {
+    "original": {
+      "n": 103,
+      "wins": 45,
+      "losses": 58,
+      "sharpe": 0.9583289813396353,
+      "max_drawdown": -0.1802250328832936,
+      "account_return": 3.3237049053513807
+    },
+    "extended_existing_convention": {
+      "n": 103,
+      "wins": 45,
+      "losses": 58,
+      "sharpe": 0.9579017642745403,
+      "max_drawdown": -0.1802250328832936,
+      "account_return": 3.3237049053513807
+    },
+    "trade_nets_original_vs_extended_equal": true,
+    "trade_p_equal_original_vs_extended": true,
+    "product_of_nets": 3.3237049053513807,
+    "curve_final_return_extended": 3.3237049053513807,
+    "curve_final_return_original": 3.3237049053513807,
+    "max_abs_trade_vs_curve_diff_extended": 0.0,
+    "cost_per_side": 0.0013,
+    "cost_round_trip": 0.0026,
+    "cost_comment": "COST=0.0026 = 10bp fee + 3bp fixed slippage per side; no extra market-impact or variable slippage"
+  },
+  "baseline_reconciliation": {
+    "signal_time_range": [
+      "2017-12-28T20:00:00+00:00",
+      "2026-12-21T16:00:00+00:00"
+    ],
+    "entry_time_range": [
+      "2017-12-29T00:00:00+00:00",
+      "2026-12-21T20:00:00+00:00"
+    ],
+    "exit_time_range": [
+      "2017-12-30T03:59:59.999000+00:00",
+      "2026-12-28T00:00:00+00:00"
+    ],
+    "warmup_end_open_utc": "2017-10-06T00:00:00+00:00",
+    "performance_start_open_utc": "2017-10-06T04:00:00+00:00",
+    "initial_capital": 10000.0,
+    "first_trade": {
+      "p": 802,
+      "b": 803,
+      "q": 809,
+      "hold_bars": 7,
+      "entry_time": "2017-12-29T00:00:00+00:00",
+      "exit_time": "2017-12-30T03:59:59.999000+00:00",
+      "entry_price": 14199.14,
+      "exit_price": 13063.2088,
+      "kind": "A1",
+      "exit_reason": "8%止损",
+      "net": -0.08259999999999997,
+      "closed": true
+    },
+    "last_trade": {
+      "p": 20465,
+      "b": 20466,
+      "q": 20502,
+      "hold_bars": 37,
+      "entry_time": "2026-12-21T20:00:00+00:00",
+      "exit_time": "2026-12-28T00:00:00+00:00",
+      "entry_price": 44814.72,
+      "exit_price": 49282.2,
+      "kind": "A1",
+      "exit_reason": "收盘跌破SMA20",
+      "net": 0.09708778115761955,
+      "closed": true
+    },
+    "all_trades_closed": true,
+    "replay_matches_run_h37_fakeout_run_trades": true,
+    "replay_vs_product_abs_diff": 0.0
+  },
+  "concentration": {
+    "all_closed_simple_net_sum": 1.6319038876693475,
+    "winning_trades_simple_net_sum": 2.66422026994723,
+    "top1_winning_simple_net_sum": 0.2458345582250327,
+    "top5_winning_simple_net_sum": 0.9565769925789751,
+    "top10_winning_simple_net_sum": 1.6024997291618688,
+    "top10_share_of_winning_simple_sum": 0.6014892038913919,
+    "top10_share_of_all_simple_sum": 0.9819816848714827,
+    "compound_return": 3.3237049053513807,
+    "note": "simple sums of per-trade net returns, not compounded attribution"
+  },
+  "gap_summary": {
+    "n_gaps": 8,
+    "missing_bars": 16,
+    "warmup_end_index": 299,
+    "warmup_end_open_utc": "2017-10-06T00:00:00+00:00",
+    "gaps_inside_warmup": 0,
+    "a1_signals_with_sma20_window_spanning_a_gap": 1,
+    "affected_baseline_trades": 2,
+    "affected_closed_trades": 2,
+    "affected_trade_original_net_sum": 0.016728626930463383,
+    "gaps_affecting_any_baseline_trade": 2
+  },
+  "forward_status": {
+    "effective_bar_open_utc": "2026-12-28T00:00:00+00:00",
+    "forward_start_after_buy_utc": "2026-12-28T04:00:00+00:00",
+    "extended_last_open_utc": "2026-12-31T00:00:00+00:00",
+    "new_raw_signals_after_d40": 0,
+    "raw_signals_after_d40_from_manifest_note": "0 (baseline replay has 103 trades; no signal after D40 last open)",
+    "live_json_path": "/Users/meng.zhou/Library/Application Support/MoneyManager/h37/live.json",
+    "live_json_exists": false,
+    "launch_agent_plist_path": "/Users/meng.zhou/Library/LaunchAgents/com.moneymanager.h37.plist",
+    "launch_agent_plist_exists": false,
+    "status_note": "This worker did not modify reminder/config/live.json; absence here means runtime state cannot be confirmed from this environment.",
+    "new_trades_after_d40": 0,
+    "new_buy_forward_period": 0
+  },
+  "files": {
+    "benchmark_summary": "docs/h37-healthcheck/benchmark_summary.csv",
+    "yearly_comparison": "docs/h37-healthcheck/yearly_comparison.csv",
+    "monthly_returns": "docs/h37-healthcheck/monthly_returns.csv",
+    "rolling_12m": "docs/h37-healthcheck/rolling_12m.csv",
+    "regime_summary": "docs/h37-healthcheck/regime_summary.csv",
+    "attribution": "docs/h37-healthcheck/attribution.csv",
+    "tail_removal": "docs/h37-healthcheck/tail_removal.csv",
+    "bootstrap": "docs/h37-healthcheck/bootstrap.csv",
+    "stability": "docs/h37-healthcheck/stability.csv",
+    "stress": "docs/h37-healthcheck/stress.csv",
+    "gap_impact": "docs/h37-healthcheck/gap_impact.csv",
+    "nav_curve": "docs/h37-healthcheck/nav_curve.png",
+    "drawdown_curve": "docs/h37-healthcheck/drawdown_curve.png"
+  }
+}

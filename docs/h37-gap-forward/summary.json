@@ -1,0 +1,74 @@
+{
+  "phase": "Phase 1 only; Phase 2 forward/reminder audit not executed",
+  "status": "completed",
+  "data_audit": {
+    "checked_at_utc": "2026-12-31T07:18:28.013678+00:00",
+    "checked_at_cst": "2026-12-31T15:18:28.013678+08:00",
+    "latest_closed_open_utc": "2026-12-31T00:00:00+00:00",
+    "latest_closed_open_cst": "2026-12-31T08:00:00+08:00",
+    "latest_closed_close_utc": "2026-12-31T03:59:59.999000+00:00",
+    "latest_closed_close_cst": "2026-12-31T11:59:59.999000+08:00",
+    "original_path": "/Users/meng.zhou/Desktop/goworkspace/src/github.com/SimonZhou96/MoneyManager/stock_screener/data/research/archives/H37/reg/raw/4h.csv",
+    "original_sha256_before": "0cc55522eb9bae4a8b15de7f1a76aaaee40851c16b6c606e8509305ac4768569",
+    "original_sha256_after": "0cc55522eb9bae4a8b15de7f1a76aaaee40851c16b6c606e8509305ac4768569",
+    "original_rows": 20504,
+    "original_first_open_utc": "2017-08-17T04:00:00+00:00",
+    "original_last_open_utc": "2026-12-28T00:00:00+00:00",
+    "existing_extended_path": "stock_screener/data/research/archives/H37/reg_ext_20261231/raw/4h.csv",
+    "existing_extended_sha256_before": "4553ea1c91c7d5c8517eee352a3311258bb8382f7ba33e8289f818eb0db8d983",
+    "existing_extended_sha256_after": "4553ea1c91c7d5c8517eee352a3311258bb8382f7ba33e8289f818eb0db8d983",
+    "existing_extended_rows": 20522,
+    "existing_extended_first_open_utc": "2017-08-17T04:00:00+00:00",
+    "existing_extended_last_open_utc": "2026-12-31T00:00:00+00:00",
+    "existing_extended_last_close_utc": "2026-12-31T03:59:59.999000+00:00",
+    "existing_extended_duplicates": 0,
+    "existing_extended_gap_count": 8,
+    "existing_extended_missing_bars": 16,
+    "all_open_times_4h_aligned": true,
+    "existing_copy_covers_latest_closed": true,
+    "new_independent_copy_created": false,
+    "new_independent_copy_path": null,
+    "new_rows_fetched": 0,
+    "original_unchanged": true,
+    "existing_extended_unchanged": true,
+    "original_gap_count": 8,
+    "original_missing_bars": 16,
+    "source": "Binance public data-api.binance.vision klines and data.binance.vision spot public archives"
+  },
+  "gap_count": 8,
+  "missing_4h_bars": 16,
+  "classification_counts": {
+    "交易所无数据/停机": 16
+  },
+  "verified_recoverable_bars": 0,
+  "verified_replacement_rows": 0,
+  "gapfilled_copy_created": false,
+  "replay_performed": false,
+  "replay_note": "No recoverable bars from official sources; no new gap-filled copy or replay was run.",
+  "residual_gap_bars": 16,
+  "announcement_checks": [
+    {
+      "url": "https://www.binance.com/en/support/announcement",
+      "http_status": 0,
+      "bytes": 0,
+      "error": "curl: (7) Failed to connect to www.binance.com port 443 after 23 ms: Couldn't connect to server",
+      "official_evidence_obtained": false
+    },
+    {
+      "url": "https://status.binance.com/",
+      "http_status": 0,
+      "bytes": 0,
+      "error": "curl: (35) Recv failure: Connection reset by peer",
+      "official_evidence_obtained": false
+    }
+  ],
+  "artifacts": {
+    "data_audit": "docs/h37-gap-forward/data_audit.json",
+    "gap_summary": "docs/h37-gap-forward/gap_summary.csv",
+    "missing_bar_classification": "docs/h37-gap-forward/missing_bar_classification.csv",
+    "archive_manifest": "docs/h37-gap-forward/archive_manifest.csv",
+    "api_manifest": "docs/h37-gap-forward/api_manifest.csv",
+    "api_raw_json_dir": "docs/h37-gap-forward/evidence/api/",
+    "announcement_checks": "docs/h37-gap-forward/announcement_checks.csv"
+  }
+}

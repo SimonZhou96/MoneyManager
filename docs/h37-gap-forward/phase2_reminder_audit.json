@@ -1,0 +1,81 @@
+{
+  "audited_at_utc": "2026-12-31T07:33:59.810124+00:00",
+  "audited_at_cst": "2026-12-31T15:33:59.810124+08:00",
+  "reminder_root": "~/Library/Application Support/MoneyManager/h37",
+  "files": {
+    "live.json": {
+      "path": "~/Library/Application Support/MoneyManager/h37/live.json",
+      "exists": false,
+      "content_read": null
+    },
+    "worker.log": {
+      "path": "~/Library/Application Support/MoneyManager/h37/worker.log",
+      "exists": false,
+      "content_read": null
+    },
+    "worker.lock": {
+      "path": "~/Library/Application Support/MoneyManager/h37/worker.lock",
+      "exists": false,
+      "content_read": null
+    },
+    "state.json": {
+      "path": "~/Library/Application Support/MoneyManager/h37/state.json",
+      "exists": false,
+      "content_read": null
+    },
+    "code/.env": {
+      "path": "~/Library/Application Support/MoneyManager/h37/code/.env",
+      "exists": false,
+      "content_read": false,
+      "note": "Absent; no environment file read."
+    }
+  },
+  "live_state": {
+    "path": "~/Library/Application Support/MoneyManager/h37/live.json",
+    "exists": false
+  },
+  "worker_log": {
+    "path": "~/Library/Application Support/MoneyManager/h37/worker.log",
+    "exists": false
+  },
+  "launch_agent_plist": {
+    "path": "~/Library/LaunchAgents/com.moneymanager.h37.plist",
+    "exists": false
+  },
+  "launchctl": {
+    "target": "gui/502/com.moneymanager.h37",
+    "print_returncode": 113,
+    "loaded_by_print": false,
+    "safe_print_fields": {},
+    "not_found": true,
+    "launchctl_list_returncode": 0,
+    "launchctl_list_match": null
+  },
+  "matching_processes": [],
+  "filesystem_search": {
+    "reminder_root_exists": false,
+    "reminder_root_metadata": {
+      "path": "~/Library/Application Support/MoneyManager/h37",
+      "exists": false
+    },
+    "money_manager_app_support_h37_named_files": [],
+    "library_logs_h37_named_files": [],
+    "launch_agents_h37_named_files": [],
+    "repo_h37_state_log_files": []
+  },
+  "privacy_and_safety": {
+    "env_contents_opened": false,
+    "secrets_or_webhook_printed": false,
+    "reminder_started_stopped_installed_or_messaged": false,
+    "live_json_modified": false
+  },
+  "conclusion": {
+    "live_json_found": false,
+    "worker_log_found": false,
+    "env_file_found": false,
+    "launch_agent_plist_found": false,
+    "launch_service_loaded": false,
+    "process_running": false,
+    "can_confirm_true_forward_runtime_evidence": false
+  }
+}

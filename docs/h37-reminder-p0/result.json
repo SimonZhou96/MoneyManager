@@ -1,0 +1,175 @@
+{
+  "scope": "offline single-writer P0 test only",
+  "isolation": {
+    "loopback_bind_denied": true,
+    "outside_canary_read_denied": true,
+    "outside_canary_write_denied": true,
+    "private_home_and_clean_environment": true,
+    "python_guard_probes": [
+      "socket.__new__",
+      "os.system"
+    ],
+    "blocked_import_socket_probes": [
+      "socket.__new__"
+    ]
+  },
+  "test_count": 17,
+  "passed": [
+    "test_age_boundary_sends_only_fresh_mock_candidates",
+    "test_approved_candle_must_match_the_candle_replayed",
+    "test_bad_payload_is_an_observable_fault",
+    "test_conflicting_overlap_pauses",
+    "test_current_open_candle_in_response_is_rejected",
+    "test_failed_event_insert_rolls_back_candle_and_position",
+    "test_independent_heartbeat_detects_frozen_process_and_fresh_but_lagging_cursor",
+    "test_last_replay_candle_stays_quarantined_across_single_bar_restart",
+    "test_matching_overlap_and_duplicate_do_not_replay_candle",
+    "test_no_signal_health_read_only_and_missing_snapshot",
+    "test_out_of_order_does_not_advance",
+    "test_processes_1040_old_candles_in_bounded_pages_and_resumes_at_committed_cursor",
+    "test_real_archived_a1_uses_closed_context_and_keeps_cost_and_models",
+    "test_source_timeout_waits_then_retries_from_same_cursor",
+    "test_transition_failure_does_not_commit_candle_position_or_event",
+    "test_unset_policy_is_fail_closed",
+    "test_verified_record_after_a_gap_pauses_and_requires_explicit_recovery"
+  ],
+  "scenarios": {
+    "freshness_boundary": {
+      "virtual_threshold_ms": 14400000,
+      "local_substitute_messages": 2,
+      "dispositions": [
+        "offline_current_candidate",
+        "offline_current_candidate",
+        "quarantine_expired",
+        "quarantine_future_time"
+      ],
+      "external_send_count": 0
+    },
+    "independent_heartbeat": {
+      "frozen": {
+        "issues": [
+          "heartbeat_stale",
+          "closed_cursor_lagging"
+        ],
+        "heartbeat_ms": 14400000000,
+        "heartbeat_age_ms": 14400000,
+        "source_ms": null,
+        "last_closed_open_ms": 14385600000,
+        "expected_closed_open_ms": 14400000000,
+        "status": "ready",
+        "fault": null,
+        "fault_open_ms": null,
+        "has_position": false
+      },
+      "responsive": {
+        "issues": [
+          "closed_cursor_lagging",
+          "waiting"
+        ],
+        "heartbeat_ms": 14414400000,
+        "heartbeat_age_ms": 0,
+        "source_ms": 14414400000,
+        "last_closed_open_ms": 14385600000,
+        "expected_closed_open_ms": 14400000000,
+        "status": "waiting",
+        "fault": "no_new_closed_candle",
+        "fault_open_ms": 14400000000,
+        "has_position": false
+      }
+    },
+    "long_catchup": {
+      "candles_committed": 1040,
+      "pages": 80,
+      "page_limit": 13,
+      "last_state": {
+        "issues": [],
+        "heartbeat_ms": 29376000000,
+        "heartbeat_age_ms": 0,
+        "source_ms": 29376000000,
+        "last_closed_open_ms": 29361600000,
+        "expected_closed_open_ms": 29361600000,
+        "status": "ready",
+        "fault": null,
+        "fault_open_ms": null,
+        "has_position": false
+      },
+      "real_forward_events": 0
+    },
+    "archived_a1": {
+      "events": [
+        {
+          "event": "入场",
+          "kind": "均线买盘",
+          "model_time_source": "execution_open",
+          "net": null,
+          "price": 44814.72,
+          "sent": false,
+          "time": 1797883200000
+        },
+        {
+          "event": "均线离场",
+          "kind": "均线买盘",
+          "model_time_source": "execution_open",
+          "net": 0.09708778115761955,
+          "price": 49282.2,
+          "sent": false,
+          "time": 1798416000000
+        }
+      ],
+      "requests": 6,
+      "cursor": 1798416000000,
+      "disposition": "quarantine_replay"
+    },
+    "gap_and_authorized_recovery": {
+      "paused": {
+        "issues": [
+          "closed_cursor_lagging",
+          "paused"
+        ],
+        "heartbeat_ms": 14443200000,
+        "heartbeat_age_ms": 0,
+        "source_ms": 14443200000,
+        "last_closed_open_ms": 14400000000,
+        "expected_closed_open_ms": 14428800000,
+        "status": "paused",
+        "fault": "missing_closed_candle",
+        "fault_open_ms": 14414400000,
+        "has_position": true
+      },
+      "after_approval": {
+        "issues": [],
+        "heartbeat_ms": 14443200000,
+        "heartbeat_age_ms": 0,
+        "source_ms": 14443200000,
+        "last_closed_open_ms": 14428800000,
+        "expected_closed_open_ms": 14428800000,
+        "status": "ready",
+        "fault": null,
+        "fault_open_ms": null,
+        "has_position": true
+      },
+      "approval_entries": 1,
+      "position_preserved": true
+    }
+  },
+  "source_sha256": {
+    "account_provider_config.py": "56a4b09cfa6c334a8bb5b9b65292649c8135a290b1feb1439892aabea74676af",
+    "feishu_app_client.py": "26c9827a35e5cf6a7048b8291595bc0580c511e7b5a8ad97f0608b5092393e1a",
+    "feishu_notifier.py": "87ad4e975e8b54777122b080ce420b111c29548130672abfa8dd8903397f7cb3",
+    "network_preflight.py": "ccf43b9020988136926d5e745bdaf4cdb55ed79f909f323abe2ac5b923683b3f",
+    "run.py": "8d95df538bb594325a278040f97089b64e4c44dcb7dc96e6799e3d5e62b30229",
+    "scripts/run_h37_bear.py": "247f7144a716e8a61af518ca7934014c25b948f955bbcc1b8c43b008c5b64520",
+    "scripts/run_h37_bottom.py": "d3bc7903b8dad76214df67706d7ec3b96f39a449d2dc2ee75d399ed8b27d7bed",
+    "scripts/run_h37_bottom2.py": "9a8eb28eee100c4663f2dd1a0598e629d6fd531bf883861ef66a54cfce777a72",
+    "scripts/run_h37_bottom_yearly.py": "e8a939db82ef1c4f39257ab9c2c41a93c1aaa9b0823a6425d5faf5f5309f3b24",
+    "scripts/run_h37_regime.py": "fde281fe3071915e4de30e67dca64772a91b0c148b87c6c0f09d172e8ea73ae6",
+    "test_h37_alert_p0.py": "c153ba01cdf1778df477c325d4126ece573251d43fc8d49f26d243f755bea5de",
+    "worker/h37_alert.py": "8732cdf6dbc57cc2939dfd59ca0503bd3ee61b659a525ea65ed5bb263e20c85d",
+    "worker/h37_alert_p0.py": "6b64a212747988e9ea746ad79f365d5ddab3c718ffffd248797e2317b0e6d513"
+  },
+  "fixture_sha256": "4553ea1c91c7d5c8517eee352a3311258bb8382f7ba33e8289f818eb0db8d983",
+  "network_guard_hits_during_tests": [],
+  "external_sends": 0,
+  "production_state_writes": 0,
+  "real_forward_events": 0
+}
