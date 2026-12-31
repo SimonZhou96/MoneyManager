@@ -1,0 +1,52 @@
+{
+  "dataset": "D40-P1-WR",
+  "symbol": "BTCUSDT",
+  "interval": "4h",
+  "time_url": "https://data-api.binance.vision/api/v3/time",
+  "server_time_ms": 1798711184682,
+  "server_time_utc": "2026-12-31T09:59:44.682+00:00",
+  "klines_url": "https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=4h&startTime=1798675200000&endTime=1798711184681&limit=1000",
+  "klines_response_sha256": "f00f30b430f7da8d43c6d293ec2db33a2a1f217dbb0840a9a695c1a8f394ba47",
+  "api_calls": {
+    "time": 1,
+    "klines": 1,
+    "sector": 0,
+    "search": 0,
+    "llm": 0
+  },
+  "d40": {
+    "path": "/Users/meng.zhou/Desktop/goworkspace/src/github.com/SimonZhou96/MoneyManager/stock_screener/data/research/archives/H37/reg/raw/4h.csv",
+    "bars": 20504,
+    "sha256": "0cc55522eb9bae4a8b15de7f1a76aaaee40851c16b6c606e8509305ac4768569"
+  },
+  "d40_ext": {
+    "path": "/Users/meng.zhou/orca/workspaces/MoneyManager/h37-winrate/stock_screener/data/research/archives/H37/reg_ext_20261231/raw/4h.csv",
+    "bars": 20522,
+    "sha256": "4553ea1c91c7d5c8517eee352a3311258bb8382f7ba33e8289f818eb0db8d983"
+  },
+  "d40_p1_wr": {
+    "path": "/Users/meng.zhou/Desktop/goworkspace/src/github.com/SimonZhou96/MoneyManager/stock_screener/data/research/archives/H37/p1_wr_20261231/raw/4h.csv",
+    "bars": 20523,
+    "sha256": "0c0e4e812307ac3bdbaccd41da7895d7741b3fc11dde1674d196517bde144f0f"
+  },
+  "added_closed_klines": [
+    [
+      1798689600000,
+      "51128.11000000",
+      "51475.19000000",
+      "50862.22000000",
+      "51264.68000000",
+      "3835.05502000",
+      1798703999999,
+      "196399946.34118780",
+      698398,
+      "2002.17904000",
+      "102528627.39765430",
+      "0"
+    ]
+  ],
+  "latest_closed_open_utc": "2026-12-31T04:00:00.000+00:00",
+  "latest_closed_close_utc": "2026-12-31T07:59:59.999+00:00",
+  "excluded_unclosed_open_utc": "2026-12-31T08:00:00.000+00:00",
+  "historical_missing_bars_retained": 16
+}

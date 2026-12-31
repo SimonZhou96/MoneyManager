@@ -1,0 +1,6 @@
+test_year,old_train_labels,old_eligible,current_eligible,newly_eligible,no_longer_eligible,signed_w_signals,actual_signals,new_signals,missing_signals
+2022,51,11,12,keep_ret50_ge0,,8,8,,
+2023,65,14,11,,skip_dist_ema50_ge5|skip_range_pos20_ge90|skip_ret20_ge10,6,6,,
+2024,72,13,13,,,10,10,,
+2025,82,13,13,,,3,3,,
+2026,90,13,13,,,10,10,,

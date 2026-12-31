@@ -1,0 +1,67 @@
+{
+  "scope": "Previously inspected BTCUSDT historical reconstruction; two frozen snapshots",
+  "input_sha256": {
+    "d40_4h.csv": "0cc55522eb9bae4a8b15de7f1a76aaaee40851c16b6c606e8509305ac4768569",
+    "updated_4h.csv": "0c0e4e812307ac3bdbaccd41da7895d7741b3fc11dde1674d196517bde144f0f",
+    "stage1-verification.json": "300ee94348784a244c42774f89f2dd10479964993cc663d95009c0cc0dfd41a9",
+    "specification_before_results": "810cbbcd1ec6653ca0ea8cf05ae118b3ae37a0966e4ffec96b2937da31e04afd",
+    "report_script": "59ea6c70a5c5b64acb1cb463d9cdf2c9813c3c6533c29bb7a0adaf460ea86ddf",
+    "stock_screener/scripts/run_h37_bear.py": "247f7144a716e8a61af518ca7934014c25b948f955bbcc1b8c43b008c5b64520",
+    "stock_screener/scripts/run_h37_bottom.py": "d3bc7903b8dad76214df67706d7ec3b96f39a449d2dc2ee75d399ed8b27d7bed",
+    "stock_screener/scripts/run_h37_bottom2.py": "9a8eb28eee100c4663f2dd1a0598e629d6fd531bf883861ef66a54cfce777a72",
+    "stock_screener/scripts/run_h37_bottom_yearly.py": "e8a939db82ef1c4f39257ab9c2c41a93c1aaa9b0823a6425d5faf5f5309f3b24",
+    "stock_screener/scripts/run_h37_fakeout.py": "b6ab3c14ea2a61df904c5f763a06715ea89a49d79af167ee36cd7a192d359e56",
+    "stock_screener/scripts/run_h37_ma_exit.py": "e4536a824da7860278437ed99c8a259c823208c2849e875e89cbef6c99bf8ce2",
+    "stock_screener/scripts/run_h37_oos.py": "5b0290d341fa051838fb81bd79761a9f1b51f176f13f61288f8393386170bea4",
+    "stock_screener/scripts/run_h37_regime.py": "fde281fe3071915e4de30e67dca64772a91b0c148b87c6c0f09d172e8ea73ae6",
+    "stock_screener/scripts/run_h37_live_winrate.py": "93bf539160ef340f10a0f0403e5ab4e516ec318fc4bd03a226969efd86b039ba",
+    "stock_screener/scripts/run_h37_p1_walkforward.py": "1527b15cc909706a578209fd91bebad6848f6d8d8788a4e0713e96edecdb9809",
+    "stock_screener/tests/test_h37_p1_walkforward.py": "19de5feb1fed945f89011f37ed5f9412c6c7dd580f44371a33a8be038bcab23b",
+    "stock_screener/tests/test_h37_e0_equity.py": "b688f9d69ef02593c81699d52ba9b5bff830a2cfbe52932d9761444a10395988",
+    "docs/h37-winrate/rules.csv": "169482239df212c605c7d77e77889f3735a2305cce919e02d0f752c6fcb61904",
+    "docs/h37-p1-fold-replay/verification.json": "f373a5d29e6fe0f631ca206f5f1b5bf6effa8c58d3f8d587fa27ffff27df6777",
+    "docs/h37-p1-fold-lock/manifest.json": "cd7c822b3f711342be69ca00be870be06f82f44d46dd24e2813098b6b50b29ae",
+    "docs/h37-p1-wr/data-manifest.json": "eb8cc3fdb9a13b96d45fbcdafbb144a89d17b723dbfa8f95d752e5c2777f03bb",
+    "docs/h37-winrate/walkforward.csv": "e821c082bc6492c260139bd7da5aa3bfb2a1440bdf4af062765e9a703b4b4e61",
+    "docs/h37-winrate/trades.csv": "7b04869602b93ed0e66e435e8a8ca02bf8d1f9d8e5fba80e76daece440a228f0",
+    "docs/h37-p1-wr/data-check.json": "c5863c6d9ed47e16a61e2c1aa61e0dec5d8d7da6561cf4ddf1c9018795a60fba",
+    "stock_screener/tests/test_h37_p1_walkforward_report.py": "78063a80e80425fc3e34c6e01ada9d0da1f44bf0d5d99abc4006153131781625",
+    "docs/h37-p1-fold-replay/trades.csv": "069b8e0c49a9f4be6366ab7795c38f74136dba961d234f410b5c98b9d366fb3e",
+    "docs/h37-p1-fold-replay/daily.csv": "0b6ec52a2ad5281af9d98276e82cc0bb84047061a1083a83126d43d2f3ccc2f3",
+    "docs/h37-p1-fold-replay/metrics.csv": "420fcdf4be319197fa0e1a36f1d5a19e674ea9379e916940a7fa1a002b6f6ebe"
+  },
+  "environment": {
+    "python": "3.14.4",
+    "numpy": "2.4.4",
+    "pandas": "2.3.3",
+    "scipy": "1.17.1"
+  },
+  "cost": {
+    "fee_bp_per_side": 10,
+    "slippage_bp_per_side": 3,
+    "round_trip_fraction": 0.0026,
+    "stop_fraction": 0.08
+  },
+  "internal_checks": {
+    "frozen_and_updated_equal_selection": true,
+    "frozen_and_updated_equal_prefix": true,
+    "isolated_boundary_prefix_equity_and_trades": true,
+    "annual_compound_reconciled": true,
+    "appended_compound_reconciled": true
+  },
+  "appended_raw_entry_signals": 0,
+  "outputs_sha256": {
+    "baseline_reference.csv": "b6827d16b3cf73c73b61cb7c54b1c80634535299f09d504453be4a3778f3b384",
+    "baseline_reference.json": "3c9639aeb6dc243766783984e2968b299fb3b977f4358dc2c56c72c14522e9b9",
+    "boundaries.json": "0fa4b73755ae632b0131520e05da3b3188658e03d0379be01fa3b5662c79c2e5",
+    "candidate_ranks.csv": "4b9dd1fa8e71f53e7f4cfa401da602ba7cf4b6103f138b3300217553f055c4af",
+    "daily.csv": "268d686bf0e7d5e9fb6a07dc4a0da3faa13814a89e1acd427e0a318f869d6a36",
+    "equity_4h.csv": "070aab4166c5eb61814cbfd3a8b71ebffaad1342f40a1c9e9956054c1544c6e8",
+    "folds.csv": "ea7358b8f7091495082fd6ba653919f63e0a3bd49000071ed26c97ad7e3f69cb",
+    "metrics.csv": "e1e21a877c3f533acc09e069f03ca47151fb2bc887b684c894fab2d4e9e4d8fa",
+    "old_w_reference.csv": "d30df6402c69866af679dbd825af3935b232bb977aa95440638e816d31725d4c",
+    "trades.csv": "e3c43e1891b13830561aee0344c44658606e76738f093ddfe64dcb046bbc4571",
+    "train_test_decay.csv": "5012cbb0fd75780031a79e29044c9e4c753895cd22bdd0d753b3a1e2b1d245f8",
+    "training_labels.csv": "d8426359fcb4800cf7be0d1cec355051be9639c83168063df1c9be29ec299c04"
+  }
+}

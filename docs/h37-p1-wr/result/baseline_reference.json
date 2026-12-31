@@ -1,0 +1,15 @@
+{
+  "matched_trades": 52,
+  "missing_signals": [],
+  "additional_signals": [],
+  "field_mismatches": {},
+  "numeric_max_abs_error": {
+    "entry_price": 0.0,
+    "exit_price": 0.0,
+    "net": 0.0
+  },
+  "days_compared": 1823,
+  "unmatched_days_utc": [],
+  "max_abs_normalized_daily_nav_error": 1.1102230246251565e-15,
+  "days_over_tolerance_utc": []
+}

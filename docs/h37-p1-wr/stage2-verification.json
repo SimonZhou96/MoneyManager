@@ -1,0 +1,32 @@
+{
+  "scope": "Offline stage 2 reconstruction on previously inspected history; independent review pending",
+  "git_head": "64f0686142721d0b180352d7c3ec115694c97bf4",
+  "workdir": "MoneyManager repository root",
+  "replay_command": "out_dir=$(mktemp -d /tmp/h37-p1-wr-run.XXXXXXXX)\nenv -i PATH=/usr/bin:/bin HOME=\"$out_dir\" PYTHONPATH=stock_screener OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 TZ=UTC LC_ALL=C /usr/bin/sandbox-exec -p '(version 1) (allow default) (deny network*)' /usr/local/bin/python3 -B -m scripts.report_h37_p1_walkforward --updated stock_screener/data/research/archives/H37/p1_wr_20261231/raw/4h.csv --output \"$out_dir/result\"",
+  "test_command": "env PYTHONPATH=stock_screener OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 TZ=UTC LC_ALL=C /usr/bin/sandbox-exec -p '(version 1) (allow default) (deny network*)' /usr/local/bin/python3 -B -m pytest -q stock_screener/tests/test_h37_p1_walkforward.py stock_screener/tests/test_h37_e0_equity.py stock_screener/tests/test_h37_p1_walkforward_report.py",
+  "test_result": {
+    "passed": 17,
+    "frozen_boundary": 10,
+    "existing_e0": 5,
+    "report_boundary": 2
+  },
+  "independent_output_directories": 2,
+  "byte_identical_outputs_including_manifest": 13,
+  "recomputed_candidate_scores": 140,
+  "time_checked_training_labels_across_folds": 355,
+  "files_sha256": {
+    "baseline_reference.csv": "b6827d16b3cf73c73b61cb7c54b1c80634535299f09d504453be4a3778f3b384",
+    "baseline_reference.json": "3c9639aeb6dc243766783984e2968b299fb3b977f4358dc2c56c72c14522e9b9",
+    "boundaries.json": "0fa4b73755ae632b0131520e05da3b3188658e03d0379be01fa3b5662c79c2e5",
+    "candidate_ranks.csv": "4b9dd1fa8e71f53e7f4cfa401da602ba7cf4b6103f138b3300217553f055c4af",
+    "daily.csv": "268d686bf0e7d5e9fb6a07dc4a0da3faa13814a89e1acd427e0a318f869d6a36",
+    "equity_4h.csv": "070aab4166c5eb61814cbfd3a8b71ebffaad1342f40a1c9e9956054c1544c6e8",
+    "folds.csv": "ea7358b8f7091495082fd6ba653919f63e0a3bd49000071ed26c97ad7e3f69cb",
+    "manifest.json": "4a832da116e827b093624a431c06deba581456e78892acd94bd204c6a120c0f7",
+    "metrics.csv": "e1e21a877c3f533acc09e069f03ca47151fb2bc887b684c894fab2d4e9e4d8fa",
+    "old_w_reference.csv": "d30df6402c69866af679dbd825af3935b232bb977aa95440638e816d31725d4c",
+    "trades.csv": "e3c43e1891b13830561aee0344c44658606e76738f093ddfe64dcb046bbc4571",
+    "train_test_decay.csv": "5012cbb0fd75780031a79e29044c9e4c753895cd22bdd0d753b3a1e2b1d245f8",
+    "training_labels.csv": "d8426359fcb4800cf7be0d1cec355051be9639c83168063df1c9be29ec299c04"
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "scope": "Stage 1 code and synthetic tests, read-only snapshot validation, no historical selection or five-fold replay",
+  "base_head": "64f0686142721d0b180352d7c3ec115694c97bf4",
+  "environment": {
+    "python": "3.14.4",
+    "numpy": "2.4.4",
+    "pandas": "2.3.3",
+    "scipy": "1.17.1",
+    "pytest": "9.0.3"
+  },
+  "test_command": "PYTHONPATH=stock_screener /usr/bin/sandbox-exec -p '(version 1) (allow default) (deny network*)' /usr/local/bin/python3 -B -m pytest -q stock_screener/tests/test_h37_p1_walkforward.py stock_screener/tests/test_h37_e0_equity.py",
+  "test_result": {
+    "passed": 15,
+    "new_boundary_tests": 10,
+    "existing_e0_tests": 5
+  },
+  "verified_frozen_bars": 20504,
+  "verified_updated_bars": 20523,
+  "verified_byte_preserving_append": true,
+  "existing_historical_missing_bars": 16,
+  "sha256": {
+    "stock_screener/scripts/run_h37_bear.py": "247f7144a716e8a61af518ca7934014c25b948f955bbcc1b8c43b008c5b64520",
+    "stock_screener/scripts/run_h37_bottom.py": "d3bc7903b8dad76214df67706d7ec3b96f39a449d2dc2ee75d399ed8b27d7bed",
+    "stock_screener/scripts/run_h37_bottom2.py": "9a8eb28eee100c4663f2dd1a0598e629d6fd531bf883861ef66a54cfce777a72",
+    "stock_screener/scripts/run_h37_bottom_yearly.py": "e8a939db82ef1c4f39257ab9c2c41a93c1aaa9b0823a6425d5faf5f5309f3b24",
+    "stock_screener/scripts/run_h37_fakeout.py": "b6ab3c14ea2a61df904c5f763a06715ea89a49d79af167ee36cd7a192d359e56",
+    "stock_screener/scripts/run_h37_ma_exit.py": "e4536a824da7860278437ed99c8a259c823208c2849e875e89cbef6c99bf8ce2",
+    "stock_screener/scripts/run_h37_oos.py": "5b0290d341fa051838fb81bd79761a9f1b51f176f13f61288f8393386170bea4",
+    "stock_screener/scripts/run_h37_regime.py": "fde281fe3071915e4de30e67dca64772a91b0c148b87c6c0f09d172e8ea73ae6",
+    "stock_screener/scripts/run_h37_live_winrate.py": "93bf539160ef340f10a0f0403e5ab4e516ec318fc4bd03a226969efd86b039ba",
+    "stock_screener/scripts/run_h37_p1_walkforward.py": "1527b15cc909706a578209fd91bebad6848f6d8d8788a4e0713e96edecdb9809",
+    "stock_screener/tests/test_h37_p1_walkforward.py": "19de5feb1fed945f89011f37ed5f9412c6c7dd580f44371a33a8be038bcab23b",
+    "stock_screener/tests/test_h37_e0_equity.py": "b688f9d69ef02593c81699d52ba9b5bff830a2cfbe52932d9761444a10395988",
+    "docs/h37-winrate/rules.csv": "169482239df212c605c7d77e77889f3735a2305cce919e02d0f752c6fcb61904",
+    "docs/h37-p1-fold-replay/verification.json": "f373a5d29e6fe0f631ca206f5f1b5bf6effa8c58d3f8d587fa27ffff27df6777",
+    "docs/h37-p1-fold-lock/manifest.json": "cd7c822b3f711342be69ca00be870be06f82f44d46dd24e2813098b6b50b29ae",
+    "docs/h37-p1-wr/data-manifest.json": "eb8cc3fdb9a13b96d45fbcdafbb144a89d17b723dbfa8f95d752e5c2777f03bb"
+  }
+}

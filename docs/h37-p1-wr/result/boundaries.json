@@ -1,0 +1,114 @@
+[
+  {
+    "cohort": "baseline",
+    "boundary_utc": "2022-01-01 00:00:00+00:00",
+    "last_close_utc": "2021-12-31 23:59:59.999000+00:00",
+    "nav": 2.4305817214617615,
+    "pending_entry": null,
+    "position": null
+  },
+  {
+    "cohort": "walkforward",
+    "boundary_utc": "2022-01-01 00:00:00+00:00",
+    "last_close_utc": "2021-12-31 23:59:59.999000+00:00",
+    "nav": 2.4305817214617615,
+    "pending_entry": null,
+    "position": null
+  },
+  {
+    "cohort": "baseline",
+    "boundary_utc": "2023-01-01 00:00:00+00:00",
+    "last_close_utc": "2022-12-31 23:59:59.999000+00:00",
+    "nav": 2.3264980106456625,
+    "pending_entry": null,
+    "position": null
+  },
+  {
+    "cohort": "walkforward",
+    "boundary_utc": "2023-01-01 00:00:00+00:00",
+    "last_close_utc": "2022-12-31 23:59:59.999000+00:00",
+    "nav": 2.2045923084845778,
+    "pending_entry": null,
+    "position": null
+  },
+  {
+    "cohort": "baseline",
+    "boundary_utc": "2024-01-01 00:00:00+00:00",
+    "last_close_utc": "2023-12-31 23:59:59.999000+00:00",
+    "nav": 3.0312568283277948,
+    "pending_entry": null,
+    "position": null
+  },
+  {
+    "cohort": "walkforward",
+    "boundary_utc": "2024-01-01 00:00:00+00:00",
+    "last_close_utc": "2023-12-31 23:59:59.999000+00:00",
+    "nav": 2.871110832470813,
+    "pending_entry": null,
+    "position": null
+  },
+  {
+    "cohort": "baseline",
+    "boundary_utc": "2025-01-01 00:00:00+00:00",
+    "last_close_utc": "2024-12-31 23:59:59.999000+00:00",
+    "nav": 3.569056000612014,
+    "pending_entry": null,
+    "position": null
+  },
+  {
+    "cohort": "walkforward",
+    "boundary_utc": "2025-01-01 00:00:00+00:00",
+    "last_close_utc": "2024-12-31 23:59:59.999000+00:00",
+    "nav": 3.3804972410420904,
+    "pending_entry": null,
+    "position": null
+  },
+  {
+    "cohort": "baseline",
+    "boundary_utc": "2026-01-01 00:00:00+00:00",
+    "last_close_utc": "2025-12-31 23:59:59.999000+00:00",
+    "nav": 3.150339024957741,
+    "pending_entry": null,
+    "position": null
+  },
+  {
+    "cohort": "walkforward",
+    "boundary_utc": "2026-01-01 00:00:00+00:00",
+    "last_close_utc": "2025-12-31 23:59:59.999000+00:00",
+    "nav": 3.2886630518296025,
+    "pending_entry": null,
+    "position": null
+  },
+  {
+    "cohort": "baseline",
+    "boundary_utc": "2026-12-28 04:00:00+00:00",
+    "last_close_utc": "2026-12-28 03:59:59.999000+00:00",
+    "nav": 4.712998588785022,
+    "pending_entry": null,
+    "position": null
+  },
+  {
+    "cohort": "walkforward",
+    "boundary_utc": "2026-12-28 04:00:00+00:00",
+    "last_close_utc": "2026-12-28 03:59:59.999000+00:00",
+    "nav": 4.60866242201016,
+    "pending_entry": null,
+    "position": null
+  },
+  {
+    "cohort": "baseline",
+    "boundary_utc": "2026-12-31 08:00:00+00:00",
+    "last_close_utc": "2026-12-31 07:59:59.999000+00:00",
+    "nav": 4.712998588785022,
+    "pending_entry": null,
+    "position": null
+  },
+  {
+    "cohort": "walkforward",
+    "boundary_utc": "2026-12-31 08:00:00+00:00",
+    "last_close_utc": "2026-12-31 07:59:59.999000+00:00",
+    "nav": 4.60866242201016,
+    "pending_entry": null,
+    "position": null
+  }
+]

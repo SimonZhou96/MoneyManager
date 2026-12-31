@@ -1,0 +1,95 @@
+{
+  "drill": {
+    "action": "drill",
+    "blockers": [
+      "target_mac_and_single_instance_unverified",
+      "production_thresholds_and_source_approval_unverified",
+      "legacy_checkpoint_and_delivery_evidence_unverified",
+      "real_channel_idempotency_and_receipts_unverified",
+      "migration_media_recovery_and_rollback_unverified",
+      "forward_acceptance_and_activation_unapproved"
+    ],
+    "mode": "synthetic_replay",
+    "production_ready": false,
+    "real_forward_added": 0,
+    "scenarios": {
+      "closed_stop": {
+        "event_dispositions": [
+          "quarantine_replay"
+        ],
+        "fixture_observed_at_ms": 1798704000000,
+        "fixture_prior_cursor_ms": 1798675200000,
+        "health": {
+          "delivery_held": true,
+          "expected_closed_open_ms": 1798689600000,
+          "fault": null,
+          "fault_open_ms": null,
+          "gap_end_open_exclusive_ms": null,
+          "has_position": false,
+          "heartbeat_age_ms": 0,
+          "heartbeat_ms": 1798704000000,
+          "issues": [],
+          "last_closed_open_ms": 1798689600000,
+          "oldest_active_delivery_ms": null,
+          "position_observed_ms": null,
+          "retry_not_before_ms": null,
+          "source_ms": 1798704000000,
+          "status": "ready"
+        },
+        "opened": [],
+        "outbox_rows": 0,
+        "recovered": []
+      },
+      "gap": {
+        "event_dispositions": [],
+        "fixture_observed_at_ms": 1798718400000,
+        "fixture_prior_cursor_ms": 1798675200000,
+        "health": {
+          "delivery_held": true,
+          "expected_closed_open_ms": 1798704000000,
+          "fault": "missing_closed_candle",
+          "fault_open_ms": 1798689600000,
+          "gap_end_open_exclusive_ms": 1798704000000,
+          "has_position": true,
+          "heartbeat_age_ms": 0,
+          "heartbeat_ms": 1798718400000,
+          "issues": [
+            "closed_cursor_lagging",
+            "paused",
+            "position_monitor_stale"
+          ],
+          "last_closed_open_ms": 1798675200000,
+          "oldest_active_delivery_ms": null,
+          "position_observed_ms": null,
+          "retry_not_before_ms": null,
+          "source_ms": 1798718400000,
+          "status": "paused"
+        },
+        "opened": [
+          "closed_cursor_lagging",
+          "paused",
+          "position_monitor_stale"
+        ],
+        "outbox_rows": 0,
+        "recovered": []
+      }
+    },
+    "status": "local_drill_passed"
+  },
+  "isolation_checks": "passed",
+  "preflight": {
+    "action": "preflight",
+    "blockers": [
+      "target_mac_and_single_instance_unverified",
+      "production_thresholds_and_source_approval_unverified",
+      "legacy_checkpoint_and_delivery_evidence_unverified",
+      "real_channel_idempotency_and_receipts_unverified",
+      "migration_media_recovery_and_rollback_unverified",
+      "forward_acceptance_and_activation_unapproved"
+    ],
+    "config": "local_only",
+    "production_ready": false,
+    "real_forward_added": 0,
+    "status": "activation_blocked"
+  }
+}

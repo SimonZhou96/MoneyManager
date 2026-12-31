@@ -1,0 +1,57 @@
+{
+  "blockers": [
+    "target_mac_and_single_instance_unverified",
+    "production_thresholds_and_source_approval_unverified",
+    "legacy_checkpoint_and_delivery_evidence_unverified",
+    "real_channel_idempotency_and_receipts_unverified",
+    "migration_media_recovery_and_rollback_unverified",
+    "forward_acceptance_and_activation_unapproved"
+  ],
+  "candidate_sha256": "e814bb2ed976e9af2acfb94cff7441f7c3cb6f5fdaa220c65ba2417b37bc68f7",
+  "claimable_rows": 0,
+  "closed_cursor_ms": 1798675200000,
+  "delivery_held": true,
+  "failure_cases": {
+    "changed_source": "input_digest_mismatch",
+    "conflicting_rerun": "existing_candidate_conflict",
+    "duplicate_receipt": "receipt_conflict",
+    "event_order": "invalid_event_fields",
+    "interrupted_before_publish": "injected_pre_publish_failure",
+    "misbound_receipt": "receipt_conflict",
+    "missing_context_bar": "unverified_closed_context",
+    "missing_cursor": "invalid_evidence_schema",
+    "missing_evidence": "missing_or_linked_input",
+    "position_conflict": "checkpoint_position_conflict",
+    "unclosed_cursor": "unverified_closed_cursor"
+  },
+  "legacy_event_dispositions": [
+    "legacy_sent_marker_held",
+    "manual_reconciliation_held",
+    "synthetic_receipt_held",
+    "synthetic_receipt_held",
+    "manual_reconciliation_held"
+  ],
+  "legacy_inputs_sha256": {
+    "context.json": "e4bd6eaec80e87fdfe168dbf7a08e1931daca662c750a8fbf77c53ac231a1b02",
+    "evidence.json": "31f7ac9dd262fca39c93a3172e2a730388bbd35b4626ab7e39d905c0aed60970",
+    "live.json": "cc68ede68ac74c0708585ed76d25dc0fd6b2b786366ea56dec104a075c212131"
+  },
+  "legacy_inputs_unchanged": true,
+  "legacy_pending_count": 2,
+  "legacy_receipt_count": 2,
+  "legacy_unknown_count": 1,
+  "outbox_rows": 0,
+  "position": {
+    "kind": "\u5747\u7ebf\u4e70\u76d8",
+    "price": 105.0,
+    "time": 1798660800000
+  },
+  "production_ready": false,
+  "real_forward_added": 0,
+  "rerun": "byte_identical",
+  "rollback": "retired_candidate_preserved_and_republication_blocked",
+  "sandbox_checks": "passed",
+  "status": "migration_drill_passed",
+  "temporary_root_cleaned": true,
+  "two_independent_runs": "byte_identical"
+}

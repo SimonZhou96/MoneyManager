@@ -1,0 +1,16 @@
+{
+  "time_url": "https://data-api.binance.vision/api/v3/time",
+  "server_time_ms": 1798711391540,
+  "server_time_utc": "2026-12-31T10:03:11.540+00:00",
+  "latest_scheduled_closed_open_utc": "2026-12-31T04:00:00.000+00:00",
+  "latest_scheduled_closed_close_utc": "2026-12-31T07:59:59.999+00:00",
+  "registered_latest_close_utc": "2026-12-31T07:59:59.999+00:00",
+  "new_closed_bars_since_registered_snapshot": 0,
+  "api_calls": {
+    "time": 1,
+    "klines": 0,
+    "sector": 0,
+    "search": 0,
+    "llm": 0
+  }
+}
